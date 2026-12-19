@@ -1,0 +1,6 @@
+build/
+logs/
+keys/
+dist/
+build.local.ps1
+scripts/local.ps1

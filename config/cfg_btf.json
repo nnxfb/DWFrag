@@ -1,0 +1,69 @@
+{
+  "release": "5.15.180-android13-8-g22a8570e0981",
+  "kernel_major": 5,
+  "recommend_shizuku": 0,
+  "route": {
+    "multicast_waiter": {
+      "waiter_off": 32,
+      "buffer_size": 264,
+      "task_offset": 48,
+      "lock_offset": 56,
+      "compact_waiter": 1
+    }
+  },
+  "fallback": {
+    "to": "none"
+  },
+  "kernel_phys_load": 2818572288,
+  "kernel_phys_offset": 2147483648,
+  "kernelsnitch": {
+    "collisions": 8,
+    "mm_struct_sz": 1024
+  },
+  "task_struct": {
+    "prio": 124,
+    "normal_prio": 132,
+    "sched_task_group": 944,
+    "pi_lock": 2108,
+    "pi_waiters": 2128,
+    "pi_top_task": 2144,
+    "pi_blocked_on": 2152,
+    "pid": 1416,
+    "tgid": 1420,
+    "atomic_flags": 1352,
+    "real_cred": 1864,
+    "cred": 1872,
+    "comm": 1888,
+    "tasks": 1152,
+    "seccomp": 2072
+  },
+  "cred": {
+    "copy_size": 176,
+    "usage_offset": 0,
+    "usage_value": 256,
+    "caps_offset": 48,
+    "caps_count": 3,
+    "caps_value": 2199023255551,
+    "ref_count": 4,
+    "ref0_offset": 128,
+    "ref1_offset": 136,
+    "ref2_offset": 144,
+    "ref3_offset": 152,
+    "ref0_image": -274696355040,
+    "ref1_image": -274691292320,
+    "ref2_image": -274696348864,
+    "ref3_image": -274696349992
+  },
+  "offset": {
+    "init_task": 52175808,
+    "init_cred": 51520888,
+    "empty_zero_page": 52916224,
+    "root_task_group": 52935104,
+    "selinux_enforcing": 54191672,
+    "selinux_blob_sizes": 36457792,
+    "security_hook_heads": 36457824,
+    "slide_nfulnl_logger": 47203264,
+    "slide_loggers_0_1": 47203048,
+    "slide_boot_id": 54339577
+  }
+}
