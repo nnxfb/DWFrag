@@ -129,19 +129,18 @@ if ($WSL_NDK) {
 if ($LASTEXITCODE -ne 0) { throw "GhostLock build failed" }
 Get-Item "$DIST_OD\ghostlock.bin" | Select-Object Name, Length
 
-Write-Output "== [5/9] DirtyFrag payload (dirtyfrag.bin)"
+Write-Output "== [5/9] DirtyFrag payload (libdirtyfrag.so)"
 Push-Location $BUILD
 try {
   & $CC -O2 -static -fno-stack-protector -fomit-frame-pointer -I "$SRC_N" -I "$BUILD" `
-    -o "$BUILD\dirtyfrag.bin" "$SRC_N\exp_cbc.c" "$SRC_N\elf_parser.c" "-Wl,-z,max-page-size=16384"
+    -o "$BUILD\libdirtyfrag.so" "$SRC_N\exp_cbc.c" "$SRC_N\elf_parser.c" "-Wl,-z,max-page-size=16384"
   if ($LASTEXITCODE -ne 0) { throw "DirtyFrag build failed" }
 } finally {
   Pop-Location
 }
-Copy-Item "$BUILD\dirtyfrag.bin" "$DIST_OD\dirtyfrag.bin" -Force
-# Android only extracts APK native files named lib*.so; package the same ELF under that name.
-Copy-Item "$BUILD\dirtyfrag.bin" "$BUILD\lib\arm64-v8a\libdwfrag.so" -Force
-Get-Item "$DIST_OD\dirtyfrag.bin" | Select-Object Name, Length
+Copy-Item "$BUILD\libdirtyfrag.so" "$DIST_OD\libdirtyfrag.so" -Force
+Copy-Item "$BUILD\libdirtyfrag.so" "$BUILD\lib\arm64-v8a\libdirtyfrag.so" -Force
+Get-Item "$DIST_OD\libdirtyfrag.so" | Select-Object Name, Length
 
 Write-Output "== [6/9] javac"
 $javaFiles = Get-ChildItem "$SRC_A" -Filter "*.java" | ForEach-Object { $_.FullName }
@@ -161,7 +160,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::Open("$BUILD\apk\base.apk", 'Update')
 try {
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\dex\classes.dex", "classes.dex", [IO.Compression.CompressionLevel]::Optimal)
-  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libdwfrag.so", "lib/arm64-v8a/libdwfrag.so", [IO.Compression.CompressionLevel]::Optimal)
+  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libdirtyfrag.so", "lib/arm64-v8a/libdirtyfrag.so", [IO.Compression.CompressionLevel]::Optimal)
 } finally {
   $zip.Dispose()
 }
