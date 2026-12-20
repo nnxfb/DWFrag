@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Freestanding init-domain shellcode for DirtyFrag (libbase hook).
 // Fires in init tid=1 (uid 0). Creates /dev/dfn mutex, sets kptr_restrict=0,
 // reads the current _text address from /proc/kallsyms, forks, writes

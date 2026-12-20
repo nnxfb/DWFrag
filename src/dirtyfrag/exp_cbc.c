@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Adapted from DFRoot (diabl0w/DFRoot, GPL-2.0) and DirtyWrap-Android/DWRoot (GPL-2.0). See THIRD_PARTY_NOTICES.md.
 // DWRoot-CBC: DirtyFrag (CVE-2026-43284) xfrm-ESP AES-CBC page-cache write
 // + libc++ sentry hook -> init tid=1 shellcode -> (u:r:shell:s0) /system/bin/sh <script>
 //

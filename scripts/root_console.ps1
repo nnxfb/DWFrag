@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Interactive root shell console for the uid=0 bind shell on 127.0.0.1:45679.
 # Prompt shows device-side pwd. UTF-8 I/O so Chinese output/input works.
 param([int]$Port = 45679)

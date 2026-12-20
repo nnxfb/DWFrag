@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Generate an LSPrivilege / GhostLock wire-v2 binary profile from a JSON config.
 // Mirrors profile-core NativeProfileDocument.toBinary() + ProfileResolver.nativeValue().
 // Usage: node gen_profile_v2.js <config.json> <out.bin>

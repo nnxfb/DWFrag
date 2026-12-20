@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Convert a kernel BTF blob into the ELI GhostLock JSON profile config.
 // Usage: node btf_to_cfg.js <vmlinux.btf> <base_cfg.json> <out_cfg.json> [--waiter-off N]
 // - Fills task_struct/cred/selinux_enforcing/rt_mutex_waiter geometry from BTF.

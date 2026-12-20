@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Based on DFRoot / DirtyWrap-Android (DWRoot) aes256.h (GPL-2.0). See THIRD_PARTY_NOTICES.md.
 #pragma once
 #include <stdint.h>
 

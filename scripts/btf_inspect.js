@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Minimal BTF parser to dump struct member offsets from a kernel BTF blob.
 // Usage: node btf_inspect.js <vmlinux.btf> [struct names...]
 'use strict';

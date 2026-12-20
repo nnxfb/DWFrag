@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # PC convenience helper only. The actual recovery runs entirely on the phone
 # once DWFrag is started (tap the app icon):
 #   ExploitRunner -> DirtyFrag -> init-hook shellcode -> boot_w1.sh

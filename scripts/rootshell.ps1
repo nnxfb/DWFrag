@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 param([string]$Cmd, [int]$Port = 45679, [int]$TimeoutMs = 6000)
 $ErrorActionPreference = 'Continue'
 $ADB = $env:ADB

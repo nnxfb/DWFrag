@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Build GhostLock (libghostlock.so) on WSL using clang + the Android NDK sysroot.
 # Source: <exploit>/src/ghostlock (vendored minimal core, derived from
 # LSPosed/LSPrivilege, Apache-2.0).

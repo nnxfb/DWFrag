@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Based on DFRoot / DirtyWrap-Android (DWRoot) elf_parser.c (GPL-2.0). See THIRD_PARTY_NOTICES.md.
 #include <string.h>
 #include <stdint.h>
 #include <errno.h>

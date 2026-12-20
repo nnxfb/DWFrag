@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Hook wrapper for the init-domain agent (works for libc++ sentry or libbase dtor hooks).
     .arch armv8-a
     .text

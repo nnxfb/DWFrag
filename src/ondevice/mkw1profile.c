@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 // Freestanding on-device image-alias profile builder for GhostLock.
 // Usage: mkw1profile <16-hex _text> <template_profile> <out_profile>
 //

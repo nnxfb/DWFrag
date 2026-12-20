@@ -1,4 +1,5 @@
 #!/system/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
 # On-device post-boot recovery. Invoked by the DirtyFrag init-hook shellcode:
 #   /system/bin/sh /data/local/tmp/rw/boot_w1.sh <16-hex _text>
 # Runs as uid=0 in u:r:shell:s0 (after init -> shell domain transition).

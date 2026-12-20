@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 # DWFrag / DirtyFrag one-shot build script.
 # Toolchain paths and signing credentials come from environment variables or
 # the gitignored build.local.ps1 next to this script. See README.md.

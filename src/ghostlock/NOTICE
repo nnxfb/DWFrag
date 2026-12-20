@@ -1,0 +1,9 @@
+GhostLock minimal core
+
+This directory contains a minimal core derived from LSPosed/LSPrivilege
+(https://github.com/LSPosed/LSPrivilege), originally from its `src/core`
+layout, under the Apache License, Version 2.0. See LICENSE in this directory.
+
+Local modifications include removal of unused stages/routes, the generic
+single kernel-write interface, profile-driven address resolution changes, and
+device-specific target handling.
