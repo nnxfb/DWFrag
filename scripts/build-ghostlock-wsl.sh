@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build GhostLock (ghostlock.bin) on WSL using clang + the Android NDK sysroot.
+# Build GhostLock (libghostlock.so) on WSL using clang + the Android NDK sysroot.
 # Source: <exploit>/src/ghostlock (vendored minimal core, derived from
 # LSPosed/LSPrivilege, Apache-2.0).
 # Usage: build-ghostlock-wsl.sh [output]
@@ -8,7 +8,7 @@
 # Optional env:
 #   GHOSTLOCK_CXX  C++ compiler (default: /usr/lib/llvm-19/bin/clang++)
 #   GHOSTLOCK_LD   linker       (default: /usr/lib/llvm-19/bin/ld.lld)
-# Default output: <exploit>/dist/ondevice/ghostlock.bin; optional $1 overrides it.
+# Default output: <exploit>/dist/ondevice/libghostlock.so; optional $1 overrides it.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -25,7 +25,7 @@ if [ "${1:-}" != "" ]; then
     *) OUT="$(pwd)/$OUT" ;;
   esac
 else
-  OUT="$PROJECT/dist/ondevice/ghostlock.bin"
+  OUT="$PROJECT/dist/ondevice/libghostlock.so"
 fi
 
 TOOLCHAIN="${GHOSTLOCK_NDK:-}"

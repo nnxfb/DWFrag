@@ -6,13 +6,7 @@
 #include <cstdint>
 
 namespace lsprivilege::config {
-    enum class RunMode : int32_t {
-        Full = 0,
-        W1Only = 1,
-        ZeroOnly = 2,
-    };
-
-    struct ZeroWriteSpec final {
+    struct WriteSpec final {
         bool enabled = false;
         std::uint64_t image_addr = 0;
         bool leaf = true;
@@ -22,8 +16,7 @@ namespace lsprivilege::config {
     public:
         int32_t main_cpu = 0;
         int32_t consumer_cpu = 1;
-        RunMode run_mode = RunMode::Full;
-        ZeroWriteSpec zero_write{};
+        WriteSpec write{};
 
         RuntimeConfig() noexcept = default;
 

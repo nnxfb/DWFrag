@@ -114,7 +114,7 @@ if ($LASTEXITCODE -ne 0) { throw "mkw1profile link failed" }
 Copy-Item "$SRC_O\boot_w1.sh" "$DIST_OD\boot_w1.sh" -Force
 Copy-Item "$DIST_PR\profile_template.bin" "$DIST_OD\profile_template.bin" -Force
 
-Write-Output "== [4/9] GhostLock (ghostlock.bin, WSL)"
+Write-Output "== [4/9] GhostLock (libghostlock.so, WSL)"
 if (-not (Test-Path -LiteralPath "$SRC_G\main.cpp")) {
   throw "GhostLock source missing: $SRC_G\main.cpp"
 }
@@ -127,7 +127,8 @@ if ($WSL_NDK) {
   & wsl.exe -e bash $wslScript.Trim()
 }
 if ($LASTEXITCODE -ne 0) { throw "GhostLock build failed" }
-Get-Item "$DIST_OD\ghostlock.bin" | Select-Object Name, Length
+Copy-Item "$DIST_OD\libghostlock.so" "$BUILD\lib\arm64-v8a\libghostlock.so" -Force
+Get-Item "$DIST_OD\libghostlock.so" | Select-Object Name, Length
 
 Write-Output "== [5/9] DirtyFrag payload (libdirtyfrag.so)"
 Push-Location $BUILD
@@ -161,6 +162,7 @@ $zip = [IO.Compression.ZipFile]::Open("$BUILD\apk\base.apk", 'Update')
 try {
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\dex\classes.dex", "classes.dex", [IO.Compression.CompressionLevel]::Optimal)
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libdirtyfrag.so", "lib/arm64-v8a/libdirtyfrag.so", [IO.Compression.CompressionLevel]::Optimal)
+  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libghostlock.so", "lib/arm64-v8a/libghostlock.so", [IO.Compression.CompressionLevel]::Optimal)
 } finally {
   $zip.Dispose()
 }
