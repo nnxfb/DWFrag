@@ -4,7 +4,7 @@
 #   /system/bin/sh /data/local/tmp/rw/boot_w1.sh <16-hex _text>
 # Runs as uid=0 in u:r:shell:s0 (after init -> shell domain transition).
 # 1) starts the 45679 bind shell listener (also for manual fallback/debug)
-# 2) validates _text and uses the static image_text profile template
+# 2) resolves libghostlock.so from the installed APK
 # 3) runs libghostlock.so <_text> <SELINUX_ENFORCING_NOMINAL> selinux <profile> until Permissive
 # 4) runs libghostlock.so <_text> <SIG_ENFORCE_NOMINAL> zero <profile> to clear sig_enforce
 
@@ -12,7 +12,7 @@ PATH=/system/bin:/system/xbin:/vendor/bin
 R=/data/local/tmp/rw
 LOG=$R/boot_w1.log
 BIN=
-PROF=$R/profile_template.bin
+PROF=$R/ELI-AN00_Android16_5.15.180-android13-8-g22a8570e0981.bin
 SELINUX_ENFORCING_NOMINAL=0xffffffc0833ae638
 SIG_ENFORCE_NOMINAL=0xffffffc0830b7708
 T="$1"
@@ -22,29 +22,29 @@ echo "=== boot_w1 start $(date) pid=$$ uid=$(id -u) text=$T ==="
 rm -f "$R"/w1_run_*.log "$R"/w1c_run_*.log
 # All runtime files stay under $R.
 
-# APK native libs are executed directly from the installed nativeLibraryDir.
-resolve_apk_lib() {
+# Resolve APK native-library entries directly from the installed nativeLibraryDir.
+resolve_apk_entry() {
   libname=$1
-  RESOLVED_LIB=
+  RESOLVED_PATH=
   apk=$(pm path dw.frag 2>/dev/null | head -n 1)
   apk=${apk#package:}
   if [ -n "$apk" ]; then
     cand="${apk%/base.apk}/lib/arm64/$libname"
-    if [ -x "$cand" ]; then
-      RESOLVED_LIB=$cand
+    if [ -f "$cand" ]; then
+      RESOLVED_PATH=$cand
       return 0
     fi
   fi
   for cand in /data/app/*/dw.frag-*/lib/arm64/$libname; do
-    if [ -x "$cand" ]; then
-      RESOLVED_LIB=$cand
+    if [ -f "$cand" ]; then
+      RESOLVED_PATH=$cand
       return 0
     fi
   done
   return 1
 }
-if resolve_apk_lib libghostlock.so; then
-  BIN=$RESOLVED_LIB
+if resolve_apk_entry libghostlock.so; then
+  BIN=$RESOLVED_PATH
   echo "libghostlock: $BIN"
 else
   echo "missing libghostlock.so in installed APK native lib dir"
@@ -70,10 +70,10 @@ if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
   exit 3
 fi
 
-# The static template uses image_text addressing; libghostlock.so resolves
-# nominal image addresses from the current boot's _text passed on every call.
+# The static image_text profile is pushed beside this script; libghostlock.so
+# resolves nominal image addresses from the current boot's _text.
 if [ ! -f "$PROF" ]; then
-  echo "FATAL: profile template missing: $PROF"
+  echo "FATAL: profile missing: $PROF"
   echo "unknown" > "$R/boot_w1.status"
   echo "unknown" > "$R/sig.status"
   exit 4

@@ -78,13 +78,12 @@ $BUILD     = Join-Path $PROJECT "build"
 $DIST      = Join-Path $PROJECT "dist\apk"
 $DIST_SC   = Join-Path $PROJECT "dist\shellcode"
 $DIST_OD   = Join-Path $PROJECT "dist\ondevice"
-$DIST_PR   = Join-Path $PROJECT "dist\profiles"
 $KEYS      = Join-Path $PROJECT "keys"
 
 if ($Clean) {
-  Remove-Item -Recurse -Force $BUILD, $DIST, $DIST_SC, $DIST_OD, $DIST_PR -ErrorAction SilentlyContinue
+  Remove-Item -Recurse -Force $BUILD, $DIST, $DIST_SC, $DIST_OD -ErrorAction SilentlyContinue
 }
-New-Item -ItemType Directory -Force -Path $BUILD, "$BUILD\lib\arm64-v8a", "$BUILD\apk", $DIST, $DIST_SC, $DIST_OD, $DIST_PR, $KEYS | Out-Null
+New-Item -ItemType Directory -Force -Path $BUILD, "$BUILD\lib\arm64-v8a", "$BUILD\apk", $DIST, $DIST_SC, $DIST_OD, $KEYS | Out-Null
 Remove-Item -Recurse -Force "$BUILD\classes", "$BUILD\dex" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path "$BUILD\classes", "$BUILD\dex" | Out-Null
 
@@ -108,13 +107,15 @@ Copy-Item "$BUILD\shell.bin" "$DIST_SC\sc_blob.bin" -Force
 Copy-Item "$BUILD\shell.bin" "$BUILD\sc_blob.bin" -Force
 Get-Item "$DIST_SC\shell.bin" | Select-Object Name, Length
 
-Write-Output "== [2/9] profile_template"
-& node "$PROJECT\scripts\gen_profile_v2.js" "$PROJECT\config\cfg_imgalias.json" "$DIST_PR\profile_template.bin"
-if ($LASTEXITCODE -ne 0) { throw "profile template generate failed" }
+Write-Output "== [2/9] profile json -> bin"
+$profileJson = Join-Path $PROJECT "profile\ELI-AN00_Android16_5.15.180-android13-8-g22a8570e0981.json"
+$profileBin = Join-Path $DIST_OD "ELI-AN00_Android16_5.15.180-android13-8-g22a8570e0981.bin"
+& node "$PROJECT\scripts\gen_profile_v2.js" $profileJson $profileBin
+if ($LASTEXITCODE -ne 0) { throw "profile generate failed" }
+Get-Item $profileBin | Select-Object Name, Length
 
 Write-Output "== [3/9] on-device boot script"
 Copy-Item "$SRC_O\boot_w1.sh" "$DIST_OD\boot_w1.sh" -Force
-Copy-Item "$DIST_PR\profile_template.bin" "$DIST_OD\profile_template.bin" -Force
 Get-Item "$DIST_OD\boot_w1.sh" | Select-Object Name, Length
 
 Write-Output "== [4/9] GhostLock (libghostlock.so, WSL)"
