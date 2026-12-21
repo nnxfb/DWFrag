@@ -39,6 +39,17 @@ function Require-File {
   }
 }
 
+function Copy-IfChanged {
+  param([string]$Source, [string]$Destination)
+  if (Test-Path -LiteralPath $Destination) {
+    $srcHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Source).Hash
+    $dstHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Destination).Hash
+    if ($srcHash -eq $dstHash) { return $false }
+  }
+  Copy-Item -LiteralPath $Source -Destination $Destination -Force
+  return $true
+}
+
 $CONFIG_HINT = "Create build.local.ps1 (gitignored) or set the matching environment variable; see README.md."
 Require-Dir  "ANDROID_NDK"         $NDK $CONFIG_HINT
 Require-File "ANDROID_JAR"         $AJ  $CONFIG_HINT
@@ -83,39 +94,60 @@ $KEYS      = Join-Path $PROJECT "keys"
 if ($Clean) {
   Remove-Item -Recurse -Force $BUILD, $DIST, $DIST_SC, $DIST_OD -ErrorAction SilentlyContinue
 }
-New-Item -ItemType Directory -Force -Path $BUILD, "$BUILD\lib\arm64-v8a", "$BUILD\apk", $DIST, $DIST_SC, $DIST_OD, $KEYS | Out-Null
-Remove-Item -Recurse -Force "$BUILD\classes", "$BUILD\dex" -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force -Path "$BUILD\classes", "$BUILD\dex" | Out-Null
+New-Item -ItemType Directory -Force -Path $BUILD, "$BUILD\lib\arm64-v8a", "$BUILD\apk", "$BUILD\classes", "$BUILD\dex", $DIST, $DIST_SC, $DIST_OD, $KEYS | Out-Null
 
 Write-Output "== [1/9] shellcode"
-& $CC -Oz -ffreestanding -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -fno-unwind-tables -nostdlib -c "$SRC_S\kallsyms.c" -o "$BUILD\kallsyms.o"
-if ($LASTEXITCODE -ne 0) { throw "shellcode kallsyms compile failed" }
-& $CC -Oz -ffreestanding -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -fno-unwind-tables -nostdlib -c "$SRC_S\main.c" -o "$BUILD\main.o"
-if ($LASTEXITCODE -ne 0) { throw "shellcode main compile failed" }
-& $CC -Oz -ffreestanding -fno-stack-protector -fno-builtin -fno-asynchronous-unwind-tables -fno-unwind-tables -nostdlib -c "$SRC_S\runshell.c" -o "$BUILD\runshell.o"
-if ($LASTEXITCODE -ne 0) { throw "shellcode runshell compile failed" }
-& $CC -c "$SRC_S\entry.S" -o "$BUILD\entry.o"
-if ($LASTEXITCODE -ne 0) { throw "shellcode entry compile failed" }
-& $CC -c "$SRC_S\syscall.S" -o "$BUILD\syscall.o"
-if ($LASTEXITCODE -ne 0) { throw "shellcode syscall compile failed" }
-& "$LLVM_BIN\ld.lld.exe" -T "$SRC_S\link.ld" -e entry -o "$BUILD\shell.elf" "$BUILD\entry.o" "$BUILD\main.o" "$BUILD\runshell.o" "$BUILD\kallsyms.o" "$BUILD\syscall.o"
-if ($LASTEXITCODE -ne 0) { throw "shellcode link failed" }
-& "$LLVM_BIN\llvm-objcopy.exe" -O binary "$BUILD\shell.elf" "$BUILD\shell.bin"
-if ($LASTEXITCODE -ne 0) { throw "shellcode objcopy failed" }
-Copy-Item "$BUILD\shell.bin" "$DIST_SC\shell.bin" -Force
-Copy-Item "$BUILD\shell.bin" "$DIST_SC\sc_blob.bin" -Force
-Copy-Item "$BUILD\shell.bin" "$BUILD\sc_blob.bin" -Force
+$shellBin = Join-Path $BUILD "shell.bin"
+$needShellcode = $true
+if (Test-Path -LiteralPath $shellBin) {
+  $payloadFiles = @(Get-ChildItem -LiteralPath $SRC_S -Recurse -File -ErrorAction SilentlyContinue)
+  if ($payloadFiles.Count -gt 0) {
+    $outTime = (Get-Item -LiteralPath $shellBin).LastWriteTimeUtc
+    $newest = ($payloadFiles | ForEach-Object { $_.LastWriteTimeUtc } | Measure-Object -Maximum).Maximum
+    if ($outTime -ge $newest) { $needShellcode = $false }
+  }
+}
+if ($needShellcode) {
+  & $CC -c "$SRC_S\entry.S" -o "$BUILD\entry.o"
+  if ($LASTEXITCODE -ne 0) { throw "shellcode entry compile failed" }
+  & $CC -c "$SRC_S\init.S" -o "$BUILD\init.o"
+  if ($LASTEXITCODE -ne 0) { throw "shellcode init compile failed" }
+  & "$LLVM_BIN\ld.lld.exe" -T "$SRC_S\link.ld" -e entry -o "$BUILD\shell.elf" "$BUILD\entry.o" "$BUILD\init.o"
+  if ($LASTEXITCODE -ne 0) { throw "shellcode link failed" }
+  & "$LLVM_BIN\llvm-objcopy.exe" -O binary "$BUILD\shell.elf" "$BUILD\shell.bin"
+  if ($LASTEXITCODE -ne 0) { throw "shellcode objcopy failed" }
+} else {
+  Write-Output "shell.bin up to date; skipping compile/link"
+}
+[void](Copy-IfChanged "$BUILD\shell.bin" "$DIST_SC\shell.bin")
+[void](Copy-IfChanged "$BUILD\shell.bin" "$DIST_SC\sc_blob.bin")
+[void](Copy-IfChanged "$BUILD\shell.bin" "$BUILD\sc_blob.bin")
 Get-Item "$DIST_SC\shell.bin" | Select-Object Name, Length
 
 Write-Output "== [2/9] profile json -> bin"
 $profileJson = Join-Path $PROJECT "profile\ELI-AN00_Android16_5.15.180-android13-8-g22a8570e0981.json"
 $profileBin = Join-Path $DIST_OD "ELI-AN00_Android16_5.15.180-android13-8-g22a8570e0981.bin"
-& node "$PROJECT\scripts\gen_profile_v2.js" $profileJson $profileBin
-if ($LASTEXITCODE -ne 0) { throw "profile generate failed" }
+$profileGen = Join-Path $PROJECT "scripts\gen_profile_v2.js"
+$needProfile = $true
+if (Test-Path -LiteralPath $profileBin) {
+  $outTime = (Get-Item -LiteralPath $profileBin).LastWriteTimeUtc
+  $inputTimes = @($profileJson, $profileGen) | Where-Object { Test-Path -LiteralPath $_ } |
+                ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc }
+  if (@($inputTimes).Count -eq 2) {
+    $newest = ($inputTimes | Measure-Object -Maximum).Maximum
+    if ($outTime -ge $newest) { $needProfile = $false }
+  }
+}
+if ($needProfile) {
+  & node $profileGen $profileJson $profileBin
+  if ($LASTEXITCODE -ne 0) { throw "profile generate failed" }
+} else {
+  Write-Output "profile bin up to date; skipping"
+}
 Get-Item $profileBin | Select-Object Name, Length
 
 Write-Output "== [3/9] on-device boot script"
-Copy-Item "$SRC_O\boot_w1.sh" "$DIST_OD\boot_w1.sh" -Force
+[void](Copy-IfChanged "$SRC_O\boot_w1.sh" "$DIST_OD\boot_w1.sh")
 Get-Item "$DIST_OD\boot_w1.sh" | Select-Object Name, Length
 
 Write-Output "== [4/9] GhostLock (libghostlock.so, WSL)"
@@ -123,15 +155,30 @@ if (-not (Test-Path -LiteralPath "$SRC_G\main.cpp")) {
   throw "GhostLock source missing: $SRC_G\main.cpp"
 }
 $ghostlockScript = Join-Path $PROJECT "scripts\build-ghostlock-wsl.sh"
-$wslScript = (@(& wsl.exe -e wslpath -a "$ghostlockScript" 2>$null) | Select-Object -First 1)
-if (-not $wslScript) { throw "wslpath failed for $ghostlockScript" }
-if ($WSL_NDK) {
-  & wsl.exe -e env "GHOSTLOCK_NDK=$WSL_NDK" bash $wslScript.Trim()
-} else {
-  & wsl.exe -e bash $wslScript.Trim()
+$ghostlockOut = Join-Path $DIST_OD "libghostlock.so"
+$needGhostlock = $true
+if ((Test-Path -LiteralPath $ghostlockOut) -and (Test-Path -LiteralPath $ghostlockScript)) {
+  $outTime = (Get-Item -LiteralPath $ghostlockOut).LastWriteTimeUtc
+  $ghostlockInputs = @((Get-Item -LiteralPath $ghostlockScript)) +
+                     @(Get-ChildItem -LiteralPath $SRC_G -Recurse -File |
+                       Where-Object { $_.FullName -notmatch '\\session\\backend\\cve_2026_43284' })
+  $srcTimes = @($ghostlockInputs | ForEach-Object { $_.LastWriteTimeUtc })
+  $newest = ($srcTimes | Measure-Object -Maximum).Maximum
+  if ($outTime -ge $newest) { $needGhostlock = $false }
 }
-if ($LASTEXITCODE -ne 0) { throw "GhostLock build failed" }
-Copy-Item "$DIST_OD\libghostlock.so" "$BUILD\lib\arm64-v8a\libghostlock.so" -Force
+if ($needGhostlock) {
+  $wslScript = (@(& wsl.exe -e wslpath -a "$ghostlockScript" 2>$null) | Select-Object -First 1)
+  if (-not $wslScript) { throw "wslpath failed for $ghostlockScript" }
+  if ($WSL_NDK) {
+    & wsl.exe -e env "GHOSTLOCK_NDK=$WSL_NDK" bash $wslScript.Trim()
+  } else {
+    & wsl.exe -e bash $wslScript.Trim()
+  }
+  if ($LASTEXITCODE -ne 0) { throw "GhostLock build failed" }
+} else {
+  Write-Output "libghostlock.so is up to date; skipping WSL rebuild"
+}
+[void](Copy-IfChanged "$DIST_OD\libghostlock.so" "$BUILD\lib\arm64-v8a\libghostlock.so")
 Get-Item "$DIST_OD\libghostlock.so" | Select-Object Name, Length
 
 Write-Output "== [5/9] DirtyFrag backend (libdirtyfrag.so)"
@@ -153,43 +200,95 @@ try {
 } finally {
   Pop-Location
 }
-Copy-Item "$BUILD\libdirtyfrag.so" "$DIST_OD\libdirtyfrag.so" -Force
-Copy-Item "$BUILD\libdirtyfrag.so" "$BUILD\lib\arm64-v8a\libdirtyfrag.so" -Force
+[void](Copy-IfChanged "$BUILD\libdirtyfrag.so" "$DIST_OD\libdirtyfrag.so")
+[void](Copy-IfChanged "$BUILD\libdirtyfrag.so" "$BUILD\lib\arm64-v8a\libdirtyfrag.so")
 Get-Item "$DIST_OD\libdirtyfrag.so" | Select-Object Name, Length
 
 Write-Output "== [6/9] javac"
-$javaFiles = Get-ChildItem "$SRC_A" -Filter "*.java" | ForEach-Object { $_.FullName }
-& "$JDK\javac.exe" --release 11 -encoding UTF-8 -classpath $AJ -d "$BUILD\classes" $javaFiles
-if ($LASTEXITCODE -ne 0) { throw "javac failed" }
+$javaFiles = @(Get-ChildItem "$SRC_A" -Filter "*.java" | ForEach-Object { $_.FullName })
+$javacStamp = Join-Path $BUILD "classes\.javac.stamp"
+$needJavac = $true
+if ((Test-Path -LiteralPath $javacStamp) -and $javaFiles.Count -gt 0) {
+  $stampTime = (Get-Item -LiteralPath $javacStamp).LastWriteTimeUtc
+  $newestJava = ($javaFiles | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc } | Measure-Object -Maximum).Maximum
+  if ($stampTime -ge $newestJava) { $needJavac = $false }
+}
+if ($needJavac) {
+  Remove-Item -Recurse -Force "$BUILD\classes" -ErrorAction SilentlyContinue
+  New-Item -ItemType Directory -Force -Path "$BUILD\classes" | Out-Null
+  & "$JDK\javac.exe" --release 11 -encoding UTF-8 -classpath $AJ -d "$BUILD\classes" $javaFiles
+  if ($LASTEXITCODE -ne 0) { throw "javac failed" }
+  New-Item -ItemType File -Force -Path $javacStamp | Out-Null
+} else {
+  Write-Output "javac up to date; skipping"
+}
 
 Write-Output "== [7/9] d8"
-$classes = Get-ChildItem "$BUILD\classes" -Recurse -Filter "*.class" | ForEach-Object { $_.FullName }
-& "$JDK\java.exe" -cp "$BT\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 29 --lib $AJ --output "$BUILD\dex" $classes
-if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
-Get-ChildItem "$BUILD\dex" | Select-Object Name, Length
-
-Write-Output "== [8/9] package APK"
-& "$BT\aapt2.exe" link -o "$BUILD\apk\base.apk" -I $AJ --manifest "$SRC_A\AndroidManifest.xml"
-if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [IO.Compression.ZipFile]::Open("$BUILD\apk\base.apk", 'Update')
-try {
-  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\dex\classes.dex", "classes.dex", [IO.Compression.CompressionLevel]::Optimal)
-  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libdirtyfrag.so", "lib/arm64-v8a/libdirtyfrag.so", [IO.Compression.CompressionLevel]::Optimal)
-  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libghostlock.so", "lib/arm64-v8a/libghostlock.so", [IO.Compression.CompressionLevel]::Optimal)
-} finally {
-  $zip.Dispose()
+$dexFile = Join-Path $BUILD "dex\classes.dex"
+$needD8 = $true
+if (Test-Path -LiteralPath $dexFile) {
+  $dexTime = (Get-Item -LiteralPath $dexFile).LastWriteTimeUtc
+  $classTimes = @(Get-ChildItem "$BUILD\classes" -Recurse -Filter "*.class" -ErrorAction SilentlyContinue |
+                  ForEach-Object { $_.LastWriteTimeUtc })
+  if ($classTimes.Count -gt 0) {
+    $newestClass = ($classTimes | Measure-Object -Maximum).Maximum
+    if ($dexTime -ge $newestClass) { $needD8 = $false }
+  }
 }
-& "$BT\zipalign.exe" -p -f 4 "$BUILD\apk\base.apk" "$BUILD\apk\aligned.apk"
-if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
-
-Write-Output "== [9/9] sign APK"
-$ks = Join-Path $KEYS "dw.jks"
-if (-not (Test-Path -LiteralPath $ks)) {
-  & "$JDK\keytool.exe" -genkeypair -keystore $ks -storepass $KS_PASS -keypass $KS_PASS -alias $KS_ALIAS -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=dw"
-  if ($LASTEXITCODE -ne 0) { throw "keytool failed" }
+if ($needD8) {
+  Remove-Item -Force "$BUILD\dex\*" -ErrorAction SilentlyContinue
+  $classes = Get-ChildItem "$BUILD\classes" -Recurse -Filter "*.class" | ForEach-Object { $_.FullName }
+  & "$JDK\java.exe" -cp "$BT\lib\d8.jar" com.android.tools.r8.D8 --release --min-api 29 --lib $AJ --output "$BUILD\dex" $classes
+  if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
+  Get-ChildItem "$BUILD\dex" | Select-Object Name, Length
+} else {
+  Write-Output "classes.dex up to date; skipping d8"
 }
-& "$JDK\java.exe" -jar "$BT\lib\apksigner.jar" sign --ks $ks --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" --ks-key-alias $KS_ALIAS --out "$DIST\dwfrag.apk" "$BUILD\apk\aligned.apk"
-if ($LASTEXITCODE -ne 0) { throw "apksigner failed" }
-& "$JDK\java.exe" -jar "$BT\lib\apksigner.jar" verify --verbose "$DIST\dwfrag.apk" | Select-Object -First 8
-Get-Item "$DIST\dwfrag.apk" | Select-Object FullName, Length
+
+$apkOut = Join-Path $DIST "dwfrag.apk"
+$apkInputs = @(
+  "$BUILD\dex\classes.dex",
+  "$SRC_A\AndroidManifest.xml",
+  "$BUILD\lib\arm64-v8a\libdirtyfrag.so",
+  "$BUILD\lib\arm64-v8a\libghostlock.so",
+  (Join-Path $KEYS "dw.jks")
+)
+$needApk = $true
+if (Test-Path -LiteralPath $apkOut) {
+  $missing = @($apkInputs | Where-Object { -not (Test-Path -LiteralPath $_) })
+  if ($missing.Count -eq 0) {
+    $apkTime = (Get-Item -LiteralPath $apkOut).LastWriteTimeUtc
+    $newestInput = ($apkInputs | ForEach-Object { (Get-Item -LiteralPath $_).LastWriteTimeUtc } | Measure-Object -Maximum).Maximum
+    if ($apkTime -ge $newestInput) { $needApk = $false }
+  }
+}
+if (-not $needApk) {
+  Write-Output "== [8/9]-[9/9] APK up to date; skipping package/sign"
+  Get-Item -LiteralPath $apkOut | Select-Object FullName, Length
+} else {
+  Write-Output "== [8/9] package APK"
+  & "$BT\aapt2.exe" link -o "$BUILD\apk\base.apk" -I $AJ --manifest "$SRC_A\AndroidManifest.xml"
+  if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
+  Add-Type -AssemblyName System.IO.Compression.FileSystem
+  $zip = [IO.Compression.ZipFile]::Open("$BUILD\apk\base.apk", 'Update')
+  try {
+    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\dex\classes.dex", "classes.dex", [IO.Compression.CompressionLevel]::Optimal)
+    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libdirtyfrag.so", "lib/arm64-v8a/libdirtyfrag.so", [IO.Compression.CompressionLevel]::Optimal)
+    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libghostlock.so", "lib/arm64-v8a/libghostlock.so", [IO.Compression.CompressionLevel]::Optimal)
+  } finally {
+    $zip.Dispose()
+  }
+  & "$BT\zipalign.exe" -p -f 4 "$BUILD\apk\base.apk" "$BUILD\apk\aligned.apk"
+  if ($LASTEXITCODE -ne 0) { throw "zipalign failed" }
+
+  Write-Output "== [9/9] sign APK"
+  $ks = Join-Path $KEYS "dw.jks"
+  if (-not (Test-Path -LiteralPath $ks)) {
+    & "$JDK\keytool.exe" -genkeypair -keystore $ks -storepass $KS_PASS -keypass $KS_PASS -alias $KS_ALIAS -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=dw"
+    if ($LASTEXITCODE -ne 0) { throw "keytool failed" }
+  }
+  & "$JDK\java.exe" -jar "$BT\lib\apksigner.jar" sign --ks $ks --ks-pass "pass:$KS_PASS" --key-pass "pass:$KS_PASS" --ks-key-alias $KS_ALIAS --out "$apkOut" "$BUILD\apk\aligned.apk"
+  if ($LASTEXITCODE -ne 0) { throw "apksigner failed" }
+  & "$JDK\java.exe" -jar "$BT\lib\apksigner.jar" verify --verbose "$apkOut" | Select-Object -First 8
+  Get-Item -LiteralPath $apkOut | Select-Object FullName, Length
+}
