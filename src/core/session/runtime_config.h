@@ -9,6 +9,7 @@ namespace lsprivilege::config {
     struct WriteSpec final {
         bool enabled = false;
         std::uint64_t image_addr = 0;
+        std::uint64_t kernel_text_base = 0;
         bool leaf = true;
     };
 

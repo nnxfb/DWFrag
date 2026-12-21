@@ -14,8 +14,7 @@
   "fallback": {
     "to": "none"
   },
-  "kernel_phys_load": "462740783104",
-  "kernel_phys_offset": "0",
+  "kernel_address_mode": "image_text",
   "kernelsnitch": {
     "collisions": 8,
     "mm_struct_sz": 1024

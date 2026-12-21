@@ -16,18 +16,23 @@ namespace lsprivilege::memory {
     };
 
     /* Addresses derived once from an immutable target profile and the device SoC.
- * This is the authoritative input for image-to-direct-map translation. */
+ * This is the authoritative input for image-symbol address resolution. */
     struct ResolvedAddresses {
         SocFamily soc;
+        profile::KernelAddressMode address_mode = profile::KernelAddressMode::DirectMap;
+        /* Runtime kernel image base (`_text`) used by ImageText mode. */
+        uintptr_t kernel_text_base = 0;
         target::KernelAddress<target::PhysicalAddressDomain> kernel_phys_load;
         /* DRAM base (linear-map PHYS_OFFSET). Defaults to the compiled
          * P0_PHYS_OFFSET; a profile may override it via kernel_phys_offset. */
         uintptr_t phys_offset = 0;
         target::KernelAddress<target::ImageAddressDomain> init_cred_image;
 
-        int32_t init(const lsprivilege::profile::TargetProfile *profile);
+        int32_t init(const lsprivilege::profile::TargetProfile *profile,
+                     uintptr_t kernel_text_base = 0);
 
-        int32_t init_for_soc(const lsprivilege::profile::TargetProfile *profile, SocFamily family);
+        int32_t init_for_soc(const lsprivilege::profile::TargetProfile *profile,
+                             SocFamily family, uintptr_t kernel_text_base = 0);
 
         uintptr_t data_alias(uintptr_t image_addr) const;
 

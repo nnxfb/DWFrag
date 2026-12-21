@@ -112,17 +112,10 @@ Write-Output "== [2/9] profile_template"
 & node "$PROJECT\scripts\gen_profile_v2.js" "$PROJECT\config\cfg_imgalias.json" "$DIST_PR\profile_template.bin"
 if ($LASTEXITCODE -ne 0) { throw "profile template generate failed" }
 
-Write-Output "== [3/9] on-device helper + boot script"
-& $CC -Oz -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables -nostdlib -c "$SRC_O\mkprofile.c" -o "$BUILD\mkprofile.o"
-if ($LASTEXITCODE -ne 0) { throw "mkprofile compile failed" }
-& $CC -c "$SRC_O\mkprofile_entry.S" -o "$BUILD\mkprofile_entry.o"
-if ($LASTEXITCODE -ne 0) { throw "mkprofile entry compile failed" }
-& "$LLVM_BIN\ld.lld.exe" -static -e _start -o "$DIST_OD\libmkprofile.so" "$BUILD\mkprofile_entry.o" "$BUILD\mkprofile.o"
-if ($LASTEXITCODE -ne 0) { throw "libmkprofile.so link failed" }
-Copy-Item "$DIST_OD\libmkprofile.so" "$BUILD\lib\arm64-v8a\libmkprofile.so" -Force
-Get-Item "$DIST_OD\libmkprofile.so" | Select-Object Name, Length
+Write-Output "== [3/9] on-device boot script"
 Copy-Item "$SRC_O\boot_w1.sh" "$DIST_OD\boot_w1.sh" -Force
 Copy-Item "$DIST_PR\profile_template.bin" "$DIST_OD\profile_template.bin" -Force
+Get-Item "$DIST_OD\boot_w1.sh" | Select-Object Name, Length
 
 Write-Output "== [4/9] GhostLock (libghostlock.so, WSL)"
 if (-not (Test-Path -LiteralPath "$SRC_G\main.cpp")) {
@@ -183,7 +176,6 @@ try {
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\dex\classes.dex", "classes.dex", [IO.Compression.CompressionLevel]::Optimal)
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libdirtyfrag.so", "lib/arm64-v8a/libdirtyfrag.so", [IO.Compression.CompressionLevel]::Optimal)
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libghostlock.so", "lib/arm64-v8a/libghostlock.so", [IO.Compression.CompressionLevel]::Optimal)
-  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libmkprofile.so", "lib/arm64-v8a/libmkprofile.so", [IO.Compression.CompressionLevel]::Optimal)
 } finally {
   $zip.Dispose()
 }

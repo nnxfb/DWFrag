@@ -66,7 +66,7 @@ namespace lsprivilege::memory {
 #endif
 
     int32_t ResolvedAddresses::init_for_soc(const profile::TargetProfile *profile,
-                                        SocFamily family) {
+                                        SocFamily family, uintptr_t text_base) {
         const profile::kernel_offsets *values = profile->values();
         if (!values || !values->uname_r || !values->offsets.init_cred) {
             errno = EINVAL;
@@ -74,6 +74,8 @@ namespace lsprivilege::memory {
         }
         *this = ResolvedAddresses{};
         soc = family;
+        address_mode = profile->kernel_address_mode();
+        kernel_text_base = text_base;
         const auto image = target::KernelAddress<target::ImageAddressDomain>(kernel::KIMAGE_TEXT_BASE)
                 .checked_add(values->offsets.init_cred);
         if (!image) {
@@ -81,6 +83,15 @@ namespace lsprivilege::memory {
             return -1;
         }
         init_cred_image = *image;
+        if (address_mode == profile::KernelAddressMode::ImageText) {
+            if (!kernel_text_base) {
+                errno = EINVAL;
+                return -1;
+            }
+            /* ImageText resolves image symbols as _text + offset and ignores
+             * both physical address fields. */
+            return 0;
+        }
         /* DRAM base for the image->direct-map translation: profile override
          * wins, otherwise the compiled P0 default keeps every existing
          * device byte-identical. */
@@ -106,8 +117,9 @@ namespace lsprivilege::memory {
         return 0;
     }
 
-    int32_t ResolvedAddresses::init(const profile::TargetProfile *profile) {
-        return init_for_soc(profile, detect_target_soc());
+    int32_t ResolvedAddresses::init(const profile::TargetProfile *profile,
+                                    uintptr_t text_base) {
+        return init_for_soc(profile, detect_target_soc(), text_base);
     }
 
     uintptr_t ResolvedAddresses::data_alias(uintptr_t image_addr) const {
@@ -122,6 +134,13 @@ namespace lsprivilege::memory {
         const uintptr_t image = image_address.value();
         if (image < kernel::KIMAGE_TEXT_BASE) return std::nullopt;
         const uintptr_t offset = image - kernel::KIMAGE_TEXT_BASE;
+        if (address_mode == profile::KernelAddressMode::ImageText) {
+            if (!kernel_text_base ||
+                offset > std::numeric_limits<uintptr_t>::max() - kernel_text_base)
+                return std::nullopt;
+            return target::KernelAddress<target::DirectMapAddressDomain>(
+                kernel_text_base + offset);
+        }
         const auto physical = kernel_phys_load.checked_add(offset);
         if (!physical || physical->value() < phys_offset) return std::nullopt;
         const uintptr_t direct =

@@ -9,10 +9,27 @@
 
 namespace lsprivilege::attack {
     void resolve_profile_addresses(void) {
-        if (session::g_exploit_session.addresses.init(&session::g_exploit_session.profile) != 0)
+        const uint64_t text_base =
+                config::runtime_config_snapshot().write.kernel_text_base;
+        if (session::g_exploit_session.profile.kernel_address_mode() ==
+                    profile::KernelAddressMode::ImageText &&
+            text_base == 0) {
+            pr_error("profile requires image_text addressing; pass <text_hex>\n");
             throw FatalError{};
-        pr_info("soc: %s; kernel_phys_load=0x%llx\n",
+        }
+        if (session::g_exploit_session.addresses.init(
+                    &session::g_exploit_session.profile,
+                    static_cast<uintptr_t>(text_base)) != 0)
+            throw FatalError{};
+        const char *mode =
+                session::g_exploit_session.profile.kernel_address_mode() ==
+                        profile::KernelAddressMode::ImageText
+                        ? "image_text"
+                        : "direct_map";
+        pr_info("soc: %s; address_mode=%s; text_base=0x%016llx; kernel_phys_load=0x%llx\n",
                 session::g_exploit_session.addresses.soc_name(&session::g_exploit_session.profile),
+                mode,
+                static_cast<unsigned long long>(text_base),
                 (unsigned long long) session::g_exploit_session.addresses.phys_load());
         pr_info("init_cred image=%016zx alias=%016zx\n",
                 (size_t) session::g_exploit_session.addresses.init_cred_image_addr(),
