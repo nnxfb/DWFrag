@@ -3,16 +3,23 @@ package dw.frag;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.OpenableColumns;
 import android.text.method.ScrollingMovementMethod;
+import android.util.Base64;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -21,6 +28,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -30,16 +38,36 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class MainActivity extends Activity {
+    private static final int REQ_PICK_PROFILE = 1001;
+    private static final String PREFS = "dwfrag";
+    private static final String KEY_PROFILE_NAME = "profile_name";
+    private static final String KEY_PROFILE_URI = "profile_uri";
+    private static final String PROFILE_FILE = "selected_profile.bin";
+
     private TextView statusView;
     private TextView logView;
     private ScrollView scrollView;
+    private Button selectBtn;
+    private Button startBtn;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private volatile boolean alive = true;
+    private volatile boolean running = false;
+    private volatile boolean pushingProfile = false;
+    private volatile String profileName = "waiting";
     private String lastStatus = "";
     private String lastLog = "";
 
     private int dp(int v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics());
+    }
+
+    private static File profileFile(Context ctx) {
+        File dir = ctx.getExternalFilesDir(null);
+        return dir == null ? null : new File(dir, PROFILE_FILE);
+    }
+
+    private boolean profileAvailable() {
+        return profileName != null && !profileName.isEmpty() && !"waiting".equals(profileName);
     }
 
     @Override
@@ -53,12 +81,27 @@ public class MainActivity extends Activity {
         root.setPadding(dp(10), dp(8), dp(10), dp(8));
 
         statusView = new TextView(this);
-        statusView.setText("shell: waiting\nservice: waiting\nkallsyms: waiting\nselinux: waiting\nsig_enforce: waiting");
+        statusView.setText("profile: waiting\nshell: waiting\nservice: waiting\nkallsyms: waiting\nselinux: waiting\nsig_enforce: waiting");
         statusView.setTextColor(Color.rgb(180, 200, 220));
         statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         statusView.setTypeface(Typeface.MONOSPACE);
         statusView.setPadding(0, 0, 0, dp(6));
         root.addView(statusView);
+
+        LinearLayout controls = new LinearLayout(this);
+        controls.setOrientation(LinearLayout.HORIZONTAL);
+        controls.setPadding(0, 0, 0, dp(6));
+        selectBtn = new Button(this);
+        selectBtn.setText("SELECT PROFILE");
+        selectBtn.setOnClickListener(v -> pickProfile());
+        startBtn = new Button(this);
+        startBtn.setText("START");
+        startBtn.setEnabled(false);
+        startBtn.setOnClickListener(v -> startExploit());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        controls.addView(selectBtn, lp);
+        controls.addView(startBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(controls);
 
         scrollView = new ScrollView(this);
         scrollView.setFillViewport(true);
@@ -74,20 +117,17 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         final Context app = getApplicationContext();
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        String savedName = prefs.getString(KEY_PROFILE_NAME, "");
+        if (savedName != null && !savedName.isEmpty()) {
+            profileName = savedName;
+            startBtn.setEnabled(true);
+        }
         try {
             new FileOutputStream(new File(getFilesDir(), "run.log"), false).close();
         } catch (Throwable ignored) {
         }
-        new Thread(() -> {
-            int rc = -1;
-            try {
-                rc = ExploitRunner.run(app);
-            } catch (Throwable t) {
-                ExploitRunner.rep(app, "EXCEPTION " + Log.getStackTraceString(t));
-            }
-            ExploitRunner.rep(app, "DONE rc=" + rc);
-        }, "dwfrag-exploit").start();
-
+        lastStatus = "";
         new Thread(this::monitorLoop, "dwfrag-monitor").start();
     }
 
@@ -95,6 +135,216 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         alive = false;
         super.onDestroy();
+    }
+
+    private void pickProfile() {
+        if (running) return;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        try {
+            startActivityForResult(intent, REQ_PICK_PROFILE);
+        } catch (Throwable t) {
+            ExploitRunner.rep(getApplicationContext(), "profile picker failed: " + t);
+        }
+    }
+
+    private String queryDisplayName(Uri uri) {
+        try (Cursor c = getContentResolver().query(uri,
+                new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) {
+                    String s = c.getString(idx);
+                    if (s != null && !s.isEmpty()) return s;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        String last = uri.getLastPathSegment();
+        return (last == null || last.isEmpty()) ? "profile.bin" : last;
+    }
+
+    private static long copyProfileUri(Context ctx, Uri uri) throws IOException {
+        File dst = profileFile(ctx);
+        if (dst == null) throw new IOException("external files dir unavailable");
+        File dir = dst.getParentFile();
+        if (dir != null && !dir.exists() && !dir.mkdirs()) {
+            throw new IOException("cannot create external files dir");
+        }
+        File tmp = new File(dir, PROFILE_FILE + ".tmp");
+        long total = 0;
+        try (InputStream in = ctx.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException("openInputStream returned null");
+            try (OutputStream out = new FileOutputStream(tmp)) {
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                    total += n;
+                }
+            }
+        } catch (Throwable t) {
+            tmp.delete();
+            if (t instanceof IOException) throw (IOException) t;
+            throw new IOException(t);
+        }
+        if (total <= 0) {
+            tmp.delete();
+            throw new IOException("empty profile");
+        }
+        if (dst.exists() && !dst.delete()) {
+            tmp.delete();
+            throw new IOException("cannot replace profile");
+        }
+        if (!tmp.renameTo(dst)) {
+            tmp.delete();
+            throw new IOException("rename failed");
+        }
+        return total;
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_PICK_PROFILE || resultCode != RESULT_OK || data == null) return;
+        final Uri uri = data.getData();
+        if (uri == null) return;
+        try {
+            getContentResolver().takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Throwable ignored) {
+        }
+        final Context app = getApplicationContext();
+        final String display = queryDisplayName(uri);
+        selectBtn.setEnabled(false);
+        startBtn.setEnabled(false);
+        new Thread(() -> {
+            try {
+                long n = copyProfileUri(app, uri);
+                SharedPreferences prefs = app.getSharedPreferences(PREFS, MODE_PRIVATE);
+                prefs.edit()
+                        .putString(KEY_PROFILE_NAME, display)
+                        .putString(KEY_PROFILE_URI, uri.toString())
+                        .apply();
+                profileName = display;
+                ExploitRunner.rep(app, "profile selected: " + display + " bytes=" + n);
+                ui.post(() -> {
+                    if (!alive) return;
+                    selectBtn.setEnabled(!running);
+                    startBtn.setEnabled(!running);
+                    lastStatus = "";
+                });
+            } catch (Throwable t) {
+                ExploitRunner.rep(app, "profile select failed: " + t);
+                ui.post(() -> {
+                    if (!alive) return;
+                    selectBtn.setEnabled(!running);
+                    startBtn.setEnabled(!running && profileAvailable());
+                    lastStatus = "";
+                });
+            }
+        }, "dwfrag-profile").start();
+    }
+
+    private void startExploit() {
+        if (running) return;
+        final Context app = getApplicationContext();
+        final SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        running = true;
+        selectBtn.setEnabled(false);
+        startBtn.setEnabled(false);
+        try {
+            new FileOutputStream(new File(getFilesDir(), "run.log"), false).close();
+        } catch (Throwable ignored) {
+        }
+        new Thread(() -> {
+            try {
+                boolean have = false;
+                String uriStr = prefs.getString(KEY_PROFILE_URI, null);
+                if (uriStr != null && !uriStr.isEmpty()) {
+                    try {
+                        long n = copyProfileUri(app, Uri.parse(uriStr));
+                        if (n > 0) {
+                            have = true;
+                            ExploitRunner.rep(app, "profile refreshed bytes=" + n);
+                        }
+                    } catch (Throwable t) {
+                        ExploitRunner.rep(app, "profile refresh failed: " + t);
+                    }
+                }
+                File cached = profileFile(app);
+                if (!have && cached != null && cached.isFile() && cached.length() > 0) {
+                    have = true;
+                    ExploitRunner.rep(app, "profile cached bytes=" + cached.length());
+                }
+                if (!have) {
+                    ExploitRunner.rep(app, "no profile selected");
+                    return;
+                }
+                ExploitRunner.rep(app, "start profile=" + profileName);
+                int rc = -1;
+                try {
+                    rc = ExploitRunner.run(app);
+                } catch (Throwable t) {
+                    ExploitRunner.rep(app, "EXCEPTION " + Log.getStackTraceString(t));
+                }
+                ExploitRunner.rep(app, "DONE rc=" + rc);
+                if (rc == 0) {
+                    pushingProfile = true;
+                    boolean pushed = false;
+                    try {
+                        pushed = uploadProfile(cached);
+                    } finally {
+                        pushingProfile = false;
+                    }
+                    ExploitRunner.rep(app, pushed ? "profile uploaded" : "profile upload failed");
+                }
+            } finally {
+                running = false;
+                ui.post(() -> {
+                    if (!alive) return;
+                    selectBtn.setEnabled(true);
+                    startBtn.setEnabled(profileAvailable());
+                    lastStatus = "";
+                });
+            }
+        }, "dwfrag-exploit").start();
+    }
+
+    private static boolean uploadProfile(File f) {
+        if (f == null || !f.isFile() || f.length() <= 0 || f.length() > 1048576) return false;
+        try {
+            byte[] data = java.nio.file.Files.readAllBytes(f.toPath());
+            String b64 = Base64.encodeToString(data, Base64.NO_WRAP);
+            String cmd = "printf '%s' '" + b64
+                    + "' | /system/bin/base64 -d > /data/local/tmp/rw/selected_profile.bin.tmp"
+                    + " && mv -f /data/local/tmp/rw/selected_profile.bin.tmp"
+                    + " /data/local/tmp/rw/selected_profile.bin && echo __PROFILE_OK__\n";
+            long deadline = System.currentTimeMillis() + 15000;
+            while (System.currentTimeMillis() < deadline) {
+                try (Socket s = new Socket()) {
+                    s.connect(new InetSocketAddress("127.0.0.1", 45679), 500);
+                    s.setSoTimeout(3000);
+                    s.getOutputStream().write(cmd.getBytes(StandardCharsets.UTF_8));
+                    s.getOutputStream().flush();
+                    ByteArrayOutputStream resp = new ByteArrayOutputStream();
+                    byte[] buf = new byte[512];
+                    while (System.currentTimeMillis() < deadline) {
+                        int n = s.getInputStream().read(buf);
+                        if (n <= 0) break;
+                        resp.write(buf, 0, n);
+                        if (resp.toString("UTF-8").contains("__PROFILE_OK__")) return true;
+                    }
+                    return false;
+                } catch (Throwable t) {
+                    try { Thread.sleep(200); } catch (InterruptedException ie) { break; }
+                }
+            }
+            return false;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
     private static class Probe {
@@ -108,7 +358,7 @@ public class MainActivity extends Activity {
 
     private void monitorLoop() {
         while (alive) {
-            Probe p = probeDevice();
+            Probe p = pushingProfile ? new Probe() : probeDevice();
             String appLog = tail(new File(getFilesDir(), "run.log"), 40);
             StringBuilder sb = new StringBuilder();
             if (appLog != null && !appLog.isEmpty()) sb.append(appLog);
@@ -116,12 +366,14 @@ public class MainActivity extends Activity {
                 if (sb.length() > 0) sb.append('\n');
                 sb.append(p.log);
             }
-            final String status = "shell: " + p.shell + "\nservice: " + p.service
+            final String status = "profile: " + profileName
+                    + "\nshell: " + p.shell + "\nservice: " + p.service
                     + "\nkallsyms: " + p.kallsyms + "\nselinux: " + p.selinux
                     + "\nsig_enforce: " + p.sig;
             final String log = sb.toString();
 
             ui.post(() -> {
+                if (!alive) return;
                 if (!status.equals(lastStatus)) {
                     lastStatus = status;
                     statusView.setText(status);

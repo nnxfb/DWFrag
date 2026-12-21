@@ -12,13 +12,14 @@ PATH=/system/bin:/system/xbin:/vendor/bin
 R=/data/local/tmp/rw
 LOG=$R/boot_w1.log
 BIN=
-PROF=$R/ELI-AN00_Android16_5.15.180-android13-8-g22a8570e0981.bin
+PROF=$R/selected_profile.bin
 SELINUX_ENFORCING_NOMINAL=0xffffffc0833ae638
 SIG_ENFORCE_NOMINAL=0xffffffc0830b7708
 T="$1"
 
 exec >>"$LOG" 2>&1
 echo "=== boot_w1 start $(date) pid=$$ uid=$(id -u) text=$T ==="
+rm -f "$PROF" "$PROF.tmp"
 rm -f "$R"/w1_run_*.log "$R"/w1c_run_*.log
 # All runtime files stay under $R.
 
@@ -70,10 +71,16 @@ if [ -z "$BIN" ] || [ ! -x "$BIN" ]; then
   exit 3
 fi
 
-# The static image_text profile is pushed beside this script; libghostlock.so
-# resolves nominal image addresses from the current boot's _text.
-if [ ! -f "$PROF" ]; then
-  echo "FATAL: profile missing: $PROF"
+# The app uploads the selected profile through the 45679 root shell into
+# /data/local/tmp/rw/selected_profile.bin after DirtyFrag starts the bind shell.
+wait_count=0
+while [ ! -s "$PROF" ] && [ "$wait_count" -lt 30 ]; do
+  sleep 1
+  wait_count=$((wait_count + 1))
+done
+echo "profile: $PROF ($(wc -c < "$PROF" 2>/dev/null) bytes)"
+if [ ! -s "$PROF" ]; then
+  echo "FATAL: profile missing or empty: $PROF"
   echo "unknown" > "$R/boot_w1.status"
   echo "unknown" > "$R/sig.status"
   exit 4
