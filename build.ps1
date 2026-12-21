@@ -69,9 +69,10 @@ Require-File "apksigner.jar" (Join-Path $BT "lib\apksigner.jar") $CONFIG_HINT
 # ---- Project paths ----
 $PROJECT   = $PSScriptRoot
 $SRC_A     = Join-Path $PROJECT "src\android"
-$SRC_N     = Join-Path $PROJECT "src\dirtyfrag"
-$SRC_S     = Join-Path $PROJECT "src\shellcode"
-$SRC_O     = Join-Path $PROJECT "src\ondevice"
+$SRC_BACKEND = Join-Path $PROJECT "src\ghostlock\session\backend"
+$SRC_DF      = Join-Path $SRC_BACKEND "cve_2026_43284"
+$SRC_S       = Join-Path $SRC_DF "payloads"
+$SRC_O       = Join-Path $PROJECT "src\ondevice"
 $SRC_G     = Join-Path $PROJECT "src\ghostlock"
 $BUILD     = Join-Path $PROJECT "build"
 $DIST      = Join-Path $PROJECT "dist\apk"
@@ -133,11 +134,21 @@ if ($LASTEXITCODE -ne 0) { throw "GhostLock build failed" }
 Copy-Item "$DIST_OD\libghostlock.so" "$BUILD\lib\arm64-v8a\libghostlock.so" -Force
 Get-Item "$DIST_OD\libghostlock.so" | Select-Object Name, Length
 
-Write-Output "== [5/9] DirtyFrag payload (libdirtyfrag.so)"
+Write-Output "== [5/9] DirtyFrag backend (libdirtyfrag.so)"
+$dirtyFragSources = @(
+  "$SRC_BACKEND\cve_2026_43284_backend.c",
+  "$SRC_DF\dirtyfrag_procedure.c",
+  "$SRC_DF\dirtyfrag_runtime.c",
+  "$SRC_DF\xfrm_page_cache_writer.c",
+  "$SRC_DF\elf64_aarch64.c",
+  "$SRC_DF\hook_planner.c",
+  "$SRC_DF\init_payload_builder.c",
+  "$SRC_DF\patch_transaction.c"
+)
 Push-Location $BUILD
 try {
-  & $CC -O2 -static -fno-stack-protector -fomit-frame-pointer -I "$SRC_N" -I "$BUILD" `
-    -o "$BUILD\libdirtyfrag.so" "$SRC_N\exp_cbc.c" "$SRC_N\elf_parser.c" "-Wl,-z,max-page-size=16384"
+  & $CC -O2 -static -fno-stack-protector -fomit-frame-pointer -I "$SRC_BACKEND" -I "$SRC_DF" -I "$BUILD" `
+    -o "$BUILD\libdirtyfrag.so" @dirtyFragSources "-Wl,-z,max-page-size=16384"
   if ($LASTEXITCODE -ne 0) { throw "DirtyFrag build failed" }
 } finally {
   Pop-Location
