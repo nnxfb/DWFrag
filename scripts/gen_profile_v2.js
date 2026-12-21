@@ -37,6 +37,22 @@ function deepMerge(a, b) {
   return out;
 }
 function u64(v) { return typeof v === 'bigint' ? v : BigInt(v); }
+function parseKernelAddressMode(v) {
+  if (typeof v === 'string') {
+    const modes = { direct_map: 0, image_text: 1 };
+    if (Object.prototype.hasOwnProperty.call(modes, v)) return BigInt(modes[v]);
+    if (/^[0-9]+$/.test(v)) {
+      const n = Number(v);
+      if (n === 0 || n === 1) return BigInt(n);
+    }
+    throw new Error(`unknown kernel_address_mode: ${v}`);
+  }
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > 1) {
+    throw new Error(`invalid kernel_address_mode: ${v}`);
+  }
+  return BigInt(n);
+}
 function writeLE(buf, off, value, width) {
   let v = BigInt(value);
   const mask = (1n << BigInt(width * 8)) - 1n;
@@ -90,6 +106,10 @@ function main() {
 
   // kernel section: only present optionals
   const kEntries = [];
+  const kam = cfg.kernel_address_mode;
+  if (kam !== undefined && kam !== null) {
+    kEntries.push(['kernel_address_mode', parseKernelAddressMode(kam)]);
+  }
   const kpl = cfg.kernel_phys_load;
   const kpo = cfg.kernel_phys_offset;
   if (kpl !== undefined && kpl !== null) kEntries.push(['kernel_phys_load', val(kpl)]);

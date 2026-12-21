@@ -110,6 +110,7 @@ namespace lsprivilege::binary_profile {
         };
 
         constexpr Field kKernel[] = {
+            OPT("kernel_address_mode", misc.kernel_address_mode),
             OPT("kernel_phys_load", misc.kernel_phys_load),
             OPT("kernel_phys_offset", misc.kernel_phys_offset),
             OPT("compact_waiter", misc.compact_waiter),
@@ -322,6 +323,10 @@ namespace lsprivilege::binary_profile {
                         }
                     }
                 }
+            }
+            if (out->misc.kernel_address_mode.has_value() &&
+                *out->misc.kernel_address_mode > profile::kKernelAddressModeImageText) {
+                return -1;
             }
             if (ids) *ids = {frontend, backend, middleware};
             return 0;

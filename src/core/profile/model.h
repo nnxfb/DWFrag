@@ -53,6 +53,18 @@ namespace lsprivilege::profile {
     inline constexpr uint8_t kRouteMulticastWaiter =
             std::to_underlying(RouteKind::MulticastWaiter);
 
+    /* Kernel image symbol address-resolution mode carried by the optional
+     * `kernel_address_mode` field in the profile's `kernel` section. */
+    enum class KernelAddressMode : uint8_t {
+        DirectMap = 0,
+        ImageText = 1,
+    };
+
+    inline constexpr uint8_t kKernelAddressModeDirectMap =
+            std::to_underlying(KernelAddressMode::DirectMap);
+    inline constexpr uint8_t kKernelAddressModeImageText =
+            std::to_underlying(KernelAddressMode::ImageText);
+
     /* Single native route catalog: token <-> wire value. Adding a route means
      * one entry here plus its RoutePolicy / procedure. */
     struct RouteCatalogEntry {
@@ -109,6 +121,12 @@ namespace lsprivilege::profile {
     };
 
     struct KernelMisc {
+        /* Optional image-symbol address-resolution mode. Absence means
+         * DirectMap (0): kernel_phys_load + kernel_phys_offset. ImageText (1)
+         * resolves image symbols as _text + profile_offset and ignores both
+         * physical fields. Stored as u64 to preserve wire values for range
+         * validation; parse_v2 accepts only the known modes. */
+        std::optional<uint64_t> kernel_address_mode;
         std::optional<uint64_t> kernel_phys_load;
         /* DRAM base (linear-map PHYS_OFFSET) used for image->direct-map
          * translation. Absence falls back to the compiled P0_PHYS_OFFSET, so
@@ -268,6 +286,20 @@ namespace lsprivilege::profile {
 
         [[nodiscard]] bool has_compact_waiter() const noexcept {
             return loaded_ && values_.misc.compact_waiter.value_or(0) != 0;
+        }
+
+        [[nodiscard]] KernelAddressMode kernel_address_mode() const noexcept {
+            const uint64_t mode = loaded_
+                    ? values_.misc.kernel_address_mode.value_or(
+                              kKernelAddressModeDirectMap)
+                    : kKernelAddressModeDirectMap;
+            return mode == kKernelAddressModeImageText
+                           ? KernelAddressMode::ImageText
+                           : KernelAddressMode::DirectMap;
+        }
+
+        [[nodiscard]] bool has_explicit_kernel_address_mode() const noexcept {
+            return loaded_ && values_.misc.kernel_address_mode.has_value();
         }
 
         [[nodiscard]] bool safe_mode() const noexcept {
