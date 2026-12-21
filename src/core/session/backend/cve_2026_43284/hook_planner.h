@@ -6,7 +6,7 @@
 #include <stdint.h>
 
 #define DIRTYFRAG_BLOB_CODE_OFF   0x0
-#define DIRTYFRAG_BLOB_FIRST_INSN 0x5c
+#define DIRTYFRAG_BLOB_FIRST_INSN 0x0c /* main.S first_inst_copy offset */
 #define DIRTYFRAG_MAX_SHELLCODE_SIZE 4096u
 #define DIRTYFRAG_MAX_PATCH_LEN 2048u
 

@@ -108,11 +108,9 @@ if (Test-Path -LiteralPath $shellBin) {
   }
 }
 if ($needShellcode) {
-  & $CC -c "$SRC_S\entry.S" -o "$BUILD\entry.o"
-  if ($LASTEXITCODE -ne 0) { throw "shellcode entry compile failed" }
-  & $CC -c "$SRC_S\init.S" -o "$BUILD\init.o"
-  if ($LASTEXITCODE -ne 0) { throw "shellcode init compile failed" }
-  & "$LLVM_BIN\ld.lld.exe" -T "$SRC_S\link.ld" -e entry -o "$BUILD\shell.elf" "$BUILD\entry.o" "$BUILD\init.o"
+  & $CC -c "$SRC_S\main.S" -o "$BUILD\main.o"
+  if ($LASTEXITCODE -ne 0) { throw "shellcode compile failed" }
+  & "$LLVM_BIN\ld.lld.exe" -T "$SRC_S\link.ld" -e entry -o "$BUILD\shell.elf" "$BUILD\main.o"
   if ($LASTEXITCODE -ne 0) { throw "shellcode link failed" }
   & "$LLVM_BIN\llvm-objcopy.exe" -O binary "$BUILD\shell.elf" "$BUILD\shell.bin"
   if ($LASTEXITCODE -ne 0) { throw "shellcode objcopy failed" }
