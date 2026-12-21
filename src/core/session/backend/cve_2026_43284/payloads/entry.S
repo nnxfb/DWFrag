@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Hook wrapper for the init-domain agent (works for libc++ sentry or libbase dtor hooks).
+// Hook wrapper for the init-domain shellcode
+
     .arch armv8-a
-    .text
-    .global agent_entry
-agent_entry:
+    .section .text.entry, "ax"
+    .global entry
+entry:
     stp x0, x1, [sp, #-16]!
     stp x2, x3, [sp, #-16]!
     stp x4, x5, [sp, #-16]!
@@ -15,7 +16,7 @@ agent_entry:
     stp x16, x17, [sp, #-16]!
     stp x18, x29, [sp, #-16]!
     str x30, [sp, #-16]!
-    bl agent_main
+    bl main
     ldr x30, [sp], #16
     ldp x18, x29, [sp], #16
     ldp x16, x17, [sp], #16

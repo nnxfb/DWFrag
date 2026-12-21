@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 SECTIONS {
   . = 0x2bbf0;
-  .text : { *(.text.agent_entry) *(.text*) }
+  .text : { *(.text.entry) *(.text*) }
   .rodata : { *(.rodata*) }
   .data : { *(.data*) *(.bss*) *(COMMON) }
   .jmpback : { *(.jmpback) }

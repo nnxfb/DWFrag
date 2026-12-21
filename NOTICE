@@ -4,6 +4,6 @@ Except where otherwise noted in THIRD_PARTY_NOTICES.md or individual files,
 this project is licensed under the GNU General Public License, version 3 or
 (at your option) any later version (GPL-3.0-or-later). See LICENSE.
 
-- src/ghostlock/ is licensed under Apache-2.0; see src/ghostlock/LICENSE.
+- src/core/ is licensed under Apache-2.0; see src/core/LICENSE.
 - Files derived from DFRoot / DirtyWrap-Android (DWRoot) retain GPL-2.0 terms;
   see THIRD_PARTY_NOTICES.md and LICENSES/GPL-2.0.txt.

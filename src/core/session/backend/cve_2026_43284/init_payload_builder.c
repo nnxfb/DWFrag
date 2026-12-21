@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-// Build the init-domain agent payload from the linked shellcode blob.
+// Build the init-domain shellcode payload from the linked shellcode blob.
 #include "init_payload_builder.h"
 
 #include <stdlib.h>

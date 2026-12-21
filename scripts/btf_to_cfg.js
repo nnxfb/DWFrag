@@ -10,7 +10,7 @@ const fs = require('fs');
 const KINDS = ['UNKN','INT','PTR','ARRAY','STRUCT','UNION','ENUM','FWD','TYPEDEF','VOLATILE','CONST','RESTRICT','FUNC','FUNC_PROTO','VAR','DATASEC','FLOAT','DECL_TAG','TYPE_TAG','ENUM64'];
 const IMAGE_BASE = 0xFFFFFFC008000000n;
 const TWO64 = 1n << 64n;
-// ELI symbol offsets relative to _text (from /proc/kallsyms via init agent)
+// ELI symbol offsets relative to _text (from /proc/kallsyms via init shellcode)
 const SYM_OFF = {
   root_user: 0x2d24320n,
   init_user_ns: 0x31f8360n,
