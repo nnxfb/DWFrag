@@ -106,12 +106,14 @@ Write-Output "== [2/9] profile_template"
 if ($LASTEXITCODE -ne 0) { throw "profile template generate failed" }
 
 Write-Output "== [3/9] on-device helper + boot script"
-& $CC -Oz -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables -nostdlib -c "$SRC_O\mkw1profile.c" -o "$BUILD\mkw1profile.o"
-if ($LASTEXITCODE -ne 0) { throw "mkw1profile compile failed" }
-& $CC -c "$SRC_O\mkw1_entry.S" -o "$BUILD\mkw1_entry.o"
-if ($LASTEXITCODE -ne 0) { throw "mkw1 entry compile failed" }
-& "$LLVM_BIN\ld.lld.exe" -static -e _start -o "$DIST_OD\mkw1profile" "$BUILD\mkw1_entry.o" "$BUILD\mkw1profile.o"
-if ($LASTEXITCODE -ne 0) { throw "mkw1profile link failed" }
+& $CC -Oz -ffreestanding -fno-builtin -fno-stack-protector -fno-asynchronous-unwind-tables -fno-unwind-tables -nostdlib -c "$SRC_O\mkprofile.c" -o "$BUILD\mkprofile.o"
+if ($LASTEXITCODE -ne 0) { throw "mkprofile compile failed" }
+& $CC -c "$SRC_O\mkprofile_entry.S" -o "$BUILD\mkprofile_entry.o"
+if ($LASTEXITCODE -ne 0) { throw "mkprofile entry compile failed" }
+& "$LLVM_BIN\ld.lld.exe" -static -e _start -o "$DIST_OD\libmkprofile.so" "$BUILD\mkprofile_entry.o" "$BUILD\mkprofile.o"
+if ($LASTEXITCODE -ne 0) { throw "libmkprofile.so link failed" }
+Copy-Item "$DIST_OD\libmkprofile.so" "$BUILD\lib\arm64-v8a\libmkprofile.so" -Force
+Get-Item "$DIST_OD\libmkprofile.so" | Select-Object Name, Length
 Copy-Item "$SRC_O\boot_w1.sh" "$DIST_OD\boot_w1.sh" -Force
 Copy-Item "$DIST_PR\profile_template.bin" "$DIST_OD\profile_template.bin" -Force
 
@@ -164,6 +166,7 @@ try {
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\dex\classes.dex", "classes.dex", [IO.Compression.CompressionLevel]::Optimal)
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libdirtyfrag.so", "lib/arm64-v8a/libdirtyfrag.so", [IO.Compression.CompressionLevel]::Optimal)
   [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libghostlock.so", "lib/arm64-v8a/libghostlock.so", [IO.Compression.CompressionLevel]::Optimal)
+  [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$BUILD\lib\arm64-v8a\libmkprofile.so", "lib/arm64-v8a/libmkprofile.so", [IO.Compression.CompressionLevel]::Optimal)
 } finally {
   $zip.Dispose()
 }

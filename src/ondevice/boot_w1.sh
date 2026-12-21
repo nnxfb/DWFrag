@@ -22,30 +22,39 @@ echo "=== boot_w1 start $(date) pid=$$ uid=$(id -u) text=$T ==="
 rm -f "$R"/w1_run_*.log "$R"/w1c_run_*.log
 # All runtime files stay under $R.
 
-# libghostlock.so ships inside the APK as lib/arm64-v8a/libghostlock.so.
-# Execute it directly from the installed APK's nativeLibraryDir.
-resolve_ghostlock() {
+# APK native libs are executed directly from the installed nativeLibraryDir.
+resolve_apk_lib() {
+  libname=$1
+  RESOLVED_LIB=
   apk=$(pm path dw.frag 2>/dev/null | head -n 1)
   apk=${apk#package:}
   if [ -n "$apk" ]; then
-    cand="${apk%/base.apk}/lib/arm64/libghostlock.so"
+    cand="${apk%/base.apk}/lib/arm64/$libname"
     if [ -x "$cand" ]; then
-      BIN=$cand
+      RESOLVED_LIB=$cand
       return 0
     fi
   fi
-  for cand in /data/app/*/dw.frag-*/lib/arm64/libghostlock.so; do
+  for cand in /data/app/*/dw.frag-*/lib/arm64/$libname; do
     if [ -x "$cand" ]; then
-      BIN=$cand
+      RESOLVED_LIB=$cand
       return 0
     fi
   done
   return 1
 }
-if resolve_ghostlock; then
+if resolve_apk_lib libghostlock.so; then
+  BIN=$RESOLVED_LIB
   echo "libghostlock: $BIN"
 else
   echo "missing libghostlock.so in installed APK native lib dir"
+fi
+MKPROFILE=
+if resolve_apk_lib libmkprofile.so; then
+  MKPROFILE=$RESOLVED_LIB
+  echo "libmkprofile: $MKPROFILE"
+else
+  echo "missing libmkprofile.so in installed APK native lib dir"
 fi
 
 # Start bind shell listener for 45679 (usable even under Enforcing)
@@ -72,11 +81,11 @@ fi
 # Build image-alias profile for this boot (only kernel_phys_load changes).
 # Always remove the old file first: a stale profile from another boot carries
 # the wrong KASLR load and makes the exploit write to the wrong address.
-if [ -x "$R/mkw1profile" ] && [ -f "$R/profile_template.bin" ]; then
+if [ -n "$MKPROFILE" ] && [ -x "$MKPROFILE" ] && [ -f "$R/profile_template.bin" ]; then
   rm -f "$PROF"
-  "$R/mkw1profile" "$T" "$R/profile_template.bin" "$PROF"
+  "$MKPROFILE" "$T" "$R/profile_template.bin" "$PROF"
   mrc=$?
-  echo "mkw1profile rc=$mrc"
+  echo "libmkprofile rc=$mrc"
   if [ "$mrc" -ne 0 ] || [ ! -s "$PROF" ]; then
     echo "FATAL: profile generation failed; refusing to run libghostlock.so with stale profile"
     echo "unknown" > "$R/boot_w1.status"
@@ -84,7 +93,7 @@ if [ -x "$R/mkw1profile" ] && [ -f "$R/profile_template.bin" ]; then
     exit 4
   fi
 else
-  echo "FATAL: mkw1profile or template missing"
+  echo "FATAL: libmkprofile.so or template missing"
   echo "unknown" > "$R/boot_w1.status"
   echo "unknown" > "$R/sig.status"
   exit 4

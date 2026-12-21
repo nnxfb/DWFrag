@@ -2,7 +2,7 @@
 # PC convenience helper only. The actual recovery runs entirely on the phone
 # once DWFrag is started (tap the app icon):
 #   ExploitRunner -> DirtyFrag -> init-hook shellcode -> boot_w1.sh
-#   -> mkw1profile + libghostlock.so W1 retry loop -> 45679 root shell + Permissive
+#   -> libmkprofile.so + libghostlock.so W1 retry loop -> 45679 root shell + Permissive
 # This script only triggers MainActivity and polls getenforce; it never runs
 # libghostlock.so itself (to avoid conflicting with the on-device script).
 param(
