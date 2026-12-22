@@ -4,7 +4,8 @@ param(
   [Parameter(Mandatory=$true)][string]$KsFile,
   [Parameter(Mandatory=$true)][string]$OutKo,
   [string]$NewVermagic = 'vermagic=5.15.180-android13-8-g22a8570e0981 SMP preempt mod_unload modversions aarch64',
-  [string]$OldVermagic = 'vermagic=5.15.180-android13-8-g1c54d617912d SMP preempt mod_unload modversions aarch64'
+  [string]$OldVermagic = 'vermagic=5.15.180-android13-8-g1c54d617912d SMP preempt mod_unload modversions aarch64',
+  [switch]$KeepEnforce
 )
 $ErrorActionPreference = 'Stop'
 $bytes = [IO.File]::ReadAllBytes($InKo)
@@ -37,6 +38,20 @@ while (($pos = $text.IndexOf($OldVermagic, $pos)) -ge 0) {
   $pos += $OldVermagic.Length
 }
 if ($vfound -eq 0) { throw 'old vermagic not found' }
+
+# 2b) by default skip the late-load SELinux enforce block in init_module:
+# ldrb w8,[x20]; cbz w8,enforce_block  ->  ldrb w8,[x20]; b return_path
+$enforceSkipped = 0
+if (-not $KeepEnforce) {
+  $needle = -join ([char[]]@(0x88, 0x02, 0x40, 0x39, 0x48, 0x01, 0x00, 0x34))
+  $hit = $text.IndexOf($needle)
+  $hit2 = if ($hit -ge 0) { $text.IndexOf($needle, $hit + 1) } else { -1 }
+  if ($hit -lt 0 -or $hit2 -ge 0) {
+    throw "cannot uniquely locate SELinux enforce branch (first=$hit second=$hit2)"
+  }
+  [Array]::Copy([byte[]]@(0x01, 0x00, 0x00, 0x14), 0, $bytes, $hit + 4, 4)
+  $enforceSkipped = 1
+}
 
 # 3) parse ELF section table
 $shoff = [int][BitConverter]::ToUInt64($bytes, 0x28)
@@ -124,7 +139,7 @@ foreach ($n in $undefIdx) {
 }
 
 [IO.File]::WriteAllBytes($OutKo, $bytes)
-Write-Output ("ubsan_renamed={0} vermagic_patched={1} undef={2} resolved={3} missing={4} wrote={5}" -f $renamed, $vfound, $undefIdx.Count, $resolved, $missing.Count, $bytes.Length)
+Write-Output ("ubsan_renamed={0} vermagic_patched={1} enforce_skipped={2} undef={3} resolved={4} missing={5} wrote={6}" -f $renamed, $vfound, $enforceSkipped, $undefIdx.Count, $resolved, $missing.Count, $bytes.Length)
 if ($missing.Count -gt 0) {
   Write-Output ("missing symbols ({0}): {1}" -f $missing.Count, (($missing | Select-Object -First 30) -join ', '))
 }
