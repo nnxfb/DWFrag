@@ -32,7 +32,6 @@ namespace lsprivilege::memory {
         std::uintptr_t right = 0;
         std::uintptr_t left = 0;
         std::uintptr_t fops = 0;
-        bool needs_credential_copy = false;
     };
 
     static_assert(std::is_standard_layout_v<WriteRequest>);
@@ -58,8 +57,7 @@ namespace lsprivilege::memory {
 namespace lsprivilege::memory {
     PayloadWriteLayout payload_write_layout(
         const WriteRequest *request, uintptr_t page_base,
-        uintptr_t default_fops, uintptr_t credential_fops,
-        uintptr_t init_cred_alias);
+        uintptr_t default_fops, uintptr_t init_cred_alias);
 
     int32_t payload_write_layout_matches_request(
         const WriteRequest *request, const PayloadWriteLayout *layout);

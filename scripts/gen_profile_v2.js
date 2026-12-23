@@ -15,7 +15,6 @@ const DEFAULTS = {
     race: { route_wait_ms: 1000, route_done_timeout_ms: 300000, setup_settle_us: 50000, state_poll_interval_us: 1000 },
     stages: {
       w1_attempts: 15, w1_settle_us: 100000, w1_scratch_repair_attempts: 3,
-      w2_attempts: 15, w2_settle_us: 100000, w3_chain_rounds: 3, w3_attempts: 6, w3_settle_us: 50000,
     },
     handoff: {
       pre_dispatch_settle_ms: 2000, module_poll_attempts: 30, module_poll_interval_ms: 100,
@@ -95,11 +94,8 @@ function main() {
     ['safe_mode', val(0)],
   ]);
 
-  const TASK_KEYS = ['prio','normal_prio','sched_task_group','pi_lock','pi_waiters','pi_top_task','pi_blocked_on','pid','tgid','atomic_flags','real_cred','cred','comm','tasks','seccomp'];
+  const TASK_KEYS = ['prio','normal_prio','sched_task_group','pi_lock','pi_waiters','pi_top_task','pi_blocked_on'];
   add('task_struct', TASK_KEYS.map(k => [k, val(get(cfg, 'task_struct.' + k))]));
-
-  const CRED_KEYS = ['copy_size','usage_offset','usage_value','caps_offset','caps_count','caps_value','ref_count','ref0_offset','ref1_offset','ref2_offset','ref3_offset','ref0_image','ref1_image','ref2_image','ref3_image'];
-  add('cred', CRED_KEYS.map(k => [k, val(get(cfg, 'cred.' + k))]));
 
   const OFF_KEYS = ['init_task','init_cred','empty_zero_page','root_task_group','selinux_enforcing','selinux_blob_sizes','security_hook_heads','slide_nfulnl_logger','slide_loggers_0_1','slide_boot_id'];
   add('offset', OFF_KEYS.map(k => [k, val(get(cfg, 'offset.' + k))]));
@@ -142,11 +138,6 @@ function main() {
     ['w1_attempts', val(get(exec, 'stages.w1_attempts'))],
     ['w1_settle_us', val(get(exec, 'stages.w1_settle_us'))],
     ['w1_scratch_repair_attempts', val(get(exec, 'stages.w1_scratch_repair_attempts'))],
-    ['w2_attempts', val(get(exec, 'stages.w2_attempts'))],
-    ['w2_settle_us', val(get(exec, 'stages.w2_settle_us'))],
-    ['w3_chain_rounds', val(get(exec, 'stages.w3_chain_rounds'))],
-    ['w3_attempts', val(get(exec, 'stages.w3_attempts'))],
-    ['w3_settle_us', val(get(exec, 'stages.w3_settle_us'))],
   ]);
   add('execution.handoff', [
     ['pre_dispatch_settle_ms', val(get(exec, 'handoff.pre_dispatch_settle_ms'))],

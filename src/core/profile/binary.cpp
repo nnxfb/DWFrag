@@ -71,29 +71,6 @@ namespace lsprivilege::binary_profile {
             PLAIN("pi_lock", task.pi_lock), PLAIN("pi_waiters", task.pi_waiters),
             PLAIN("pi_top_task", task.pi_top_task),
             PLAIN("pi_blocked_on", task.pi_blocked_on),
-            PLAIN("pid", task.pid), PLAIN("tgid", task.tgid),
-            PLAIN("atomic_flags", task.atomic_flags),
-            PLAIN("real_cred", task.real_cred), PLAIN("cred", task.cred),
-            PLAIN("comm", task.comm), PLAIN("tasks", task.tasks),
-            PLAIN("seccomp", task.seccomp),
-        };
-
-        constexpr Field kCred[] = {
-            PLAIN("copy_size", credential.copy_size),
-            PLAIN("usage_offset", credential.usage_offset),
-            PLAIN("usage_value", credential.usage_value),
-            PLAIN("caps_offset", credential.caps_offset),
-            PLAIN("caps_count", credential.caps_count),
-            PLAIN("caps_value", credential.caps_value),
-            PLAIN("ref_count", credential.ref_count),
-            PLAIN("ref0_offset", credential.ref0_offset),
-            PLAIN("ref1_offset", credential.ref1_offset),
-            PLAIN("ref2_offset", credential.ref2_offset),
-            PLAIN("ref3_offset", credential.ref3_offset),
-            PLAIN("ref0_image", credential.ref0_image),
-            PLAIN("ref1_image", credential.ref1_image),
-            PLAIN("ref2_image", credential.ref2_image),
-            PLAIN("ref3_image", credential.ref3_image),
         };
 
         constexpr Field kOffset[] = {
@@ -143,11 +120,6 @@ namespace lsprivilege::binary_profile {
             PLAIN("w1_settle_us", execution.w1_settle_us),
             PLAIN("w1_scratch_repair_attempts",
                   execution.w1_scratch_repair_attempts),
-            PLAIN("w2_attempts", execution.w2_attempts),
-            PLAIN("w2_settle_us", execution.w2_settle_us),
-            PLAIN("w3_chain_rounds", execution.w3_chain_rounds),
-            PLAIN("w3_attempts", execution.w3_attempts),
-            PLAIN("w3_settle_us", execution.w3_settle_us),
         };
 
         constexpr Field kExecHandoff[] = {
@@ -198,7 +170,6 @@ namespace lsprivilege::binary_profile {
         constexpr Section kSections[] = {
             {"meta", kMeta, std::size(kMeta)},
             {"task_struct", kTask, std::size(kTask)},
-            {"cred", kCred, std::size(kCred)},
             {"offset", kOffset, std::size(kOffset)},
             {"kernel", kKernel, std::size(kKernel)},
             {"execution.recommended_cpus", kExecCpus, std::size(kExecCpus)},

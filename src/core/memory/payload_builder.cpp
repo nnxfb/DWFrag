@@ -50,8 +50,7 @@ namespace lsprivilege::memory {
 
     PayloadWriteLayout payload_write_layout(
         const WriteRequest *request, uintptr_t page_base,
-        uintptr_t default_fops, uintptr_t credential_fops,
-        uintptr_t init_cred_alias) {
+        uintptr_t default_fops, uintptr_t init_cred_alias) {
         PayloadWriteLayout layout = {
             .fops = default_fops,
         };
@@ -61,10 +60,6 @@ namespace lsprivilege::memory {
             layout.right = request->mode == WriteMode::Credential
                                ? init_cred_alias
                                : page_base + 0x100;
-        }
-        if (request->mode == WriteMode::Credential) {
-            layout.fops = credential_fops;
-            layout.needs_credential_copy = true;
         }
         layout.parent = request->target - 8;
         return layout;

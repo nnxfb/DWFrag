@@ -135,41 +135,6 @@ namespace lsprivilege::profile {
         return symbol_u32(
             [](const kernel_offsets &v) { return v.task.pi_blocked_on; }, 0xA18);
     }
-
-    inline uint32_t task_pid_off() {
-        return symbol_u32([](const kernel_offsets &v) { return v.task.pid; }, 0x708);
-    }
-
-    inline uint32_t task_tgid_off() {
-        return symbol_u32([](const kernel_offsets &v) { return v.task.tgid; }, 0x70C);
-    }
-
-    inline uint32_t task_atomic_flags_off() {
-        return symbol_u32(
-            [](const kernel_offsets &v) { return v.task.atomic_flags; }, 0x6C8);
-    }
-
-    inline uint32_t task_real_cred_off() {
-        return symbol_u32(
-            [](const kernel_offsets &v) { return v.task.real_cred; }, 0x8F8);
-    }
-
-    inline uint32_t task_cred_off() {
-        return symbol_u32([](const kernel_offsets &v) { return v.task.cred; }, 0x900);
-    }
-
-    inline uint32_t task_comm_off() {
-        return symbol_u32([](const kernel_offsets &v) { return v.task.comm; }, 0x910);
-    }
-
-    inline uint32_t task_tasks_off() {
-        return symbol_u32([](const kernel_offsets &v) { return v.task.tasks; }, 0x638);
-    }
-
-    inline uint32_t task_seccomp_off() {
-        return symbol_u32(
-            [](const kernel_offsets &v) { return v.task.seccomp; }, 0x9C8);
-    }
 } // namespace lsprivilege::profile
 
 #endif

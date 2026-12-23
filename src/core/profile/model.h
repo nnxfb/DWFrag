@@ -12,7 +12,7 @@
 
 namespace lsprivilege::profile {
     /* PROFILE-SUGGEST-01: only kernel geometry (kernel_major, symbol and struct
-     * offsets, waiter layout, credential template) is truly required. Kotlin merges
+     * offsets, waiter layout) is truly required. Kotlin merges
      * the shipped execution defaults and user overrides before the profile reaches
      * native; see docs/kernel_profiles/defaults*.md. */
     struct execution_settings {
@@ -23,8 +23,6 @@ namespace lsprivilege::profile {
         uint32_t race_setup_settle_us;
         uint32_t race_state_poll_interval_us;
         uint32_t w1_attempts, w1_settle_us, w1_scratch_repair_attempts;
-        uint32_t w2_attempts, w2_settle_us;
-        uint32_t w3_chain_rounds, w3_attempts, w3_settle_us;
         uint32_t tcp_attempts, tcp_arm_sequence;
         uint32_t tcp_post_receive_hold_iterations;
         uint32_t select_enter_delay_us, select_timeout_us;
@@ -100,17 +98,6 @@ namespace lsprivilege::profile {
     struct TaskStructOffsets {
         uint32_t prio = 0, normal_prio = 0, sched_task_group = 0;
         uint32_t pi_lock = 0, pi_waiters = 0, pi_top_task = 0, pi_blocked_on = 0;
-        uint32_t pid = 0, tgid = 0, atomic_flags = 0;
-        uint32_t real_cred = 0, cred = 0, comm = 0, tasks = 0, seccomp = 0;
-    };
-
-    struct CredTemplate {
-        uint32_t copy_size = 0, usage_offset = 0, usage_value = 0;
-        uint32_t caps_offset = 0, caps_count = 0;
-        uint64_t caps_value = 0;
-        uint32_t ref_count = 0;
-        uint32_t ref0_offset = 0, ref1_offset = 0, ref2_offset = 0, ref3_offset = 0;
-        uint64_t ref0_image = 0, ref1_image = 0, ref2_image = 0, ref3_image = 0;
     };
 
     struct KernelOffsets {
@@ -152,7 +139,6 @@ namespace lsprivilege::profile {
         uint8_t route;
         ProfileMeta meta;
         TaskStructOffsets task;
-        CredTemplate credential;
         KernelOffsets offsets;
         KernelMisc misc;
         RouteGeometry geometry;
@@ -265,11 +251,6 @@ namespace lsprivilege::profile {
         LSPRIVILEGE_EXEC_U32(w1_attempts)
         LSPRIVILEGE_EXEC_U32(w1_settle_us)
         LSPRIVILEGE_EXEC_U32(w1_scratch_repair_attempts)
-        LSPRIVILEGE_EXEC_U32(w2_attempts)
-        LSPRIVILEGE_EXEC_U32(w2_settle_us)
-        LSPRIVILEGE_EXEC_U32(w3_chain_rounds)
-        LSPRIVILEGE_EXEC_U32(w3_attempts)
-        LSPRIVILEGE_EXEC_U32(w3_settle_us)
         LSPRIVILEGE_EXEC_U32(tcp_attempts)
         LSPRIVILEGE_EXEC_U32(tcp_arm_sequence)
         LSPRIVILEGE_EXEC_U32(tcp_post_receive_hold_iterations)

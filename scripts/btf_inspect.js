@@ -70,8 +70,7 @@ function resolve(types, id) {
 }
 
 const TARGET_FIELDS = {
-  task_struct: ['prio','normal_prio','sched_task_group','pi_lock','pi_waiters','pi_top_task','pi_blocked_on','pid','tgid','atomic_flags','real_cred','cred','comm','tasks','seccomp'],
-  cred: ['usage','uid','gid','securebits','cap_inheritable','cap_permitted','cap_effective','cap_bset','cap_ambient','user','user_ns','ucounts','group_info','security'],
+  task_struct: ['prio','normal_prio','sched_task_group','pi_lock','pi_waiters','pi_top_task','pi_blocked_on'],
   selinux_state: ['enforcing','checkreqprot','initialized'],
   rt_mutex_waiter: ['tree','pi_tree','tree_entry','pi_tree_entry','task','lock','wake_state','prio','deadline','ww_ctx'],
   mm_struct: [],
@@ -101,13 +100,6 @@ function main() {
         if (TARGET_FIELDS[name] && TARGET_FIELDS[name].length && !TARGET_FIELDS[name].includes(m.name)) continue;
         const rt = resolve(types, m.type);
         console.log(`  +0x${(m.bitOff / 8).toString(16)} (${m.bitOff / 8}) ${m.name || '<anon>'} : typeId=${m.type} ${rt ? rt.kindName + ' ' + rt.name : '?'}${m.bitSize ? ' bitSize=' + m.bitSize : ''}`);
-      }
-      if (name === 'cred') {
-        console.log('  -- pointer members (for cred refs) --');
-        for (const m of t.members) {
-          const rt = resolve(types, m.type);
-          if (rt && rt.kind === 2) console.log(`  +0x${(m.bitOff / 8).toString(16)} ${m.name} -> ${rt.kindName} ${rt.name}`);
-        }
       }
     }
   }

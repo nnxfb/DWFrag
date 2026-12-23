@@ -26,32 +26,7 @@
     "pi_lock": 2108,
     "pi_waiters": 2128,
     "pi_top_task": 2144,
-    "pi_blocked_on": 2152,
-    "pid": 1416,
-    "tgid": 1420,
-    "atomic_flags": 1352,
-    "real_cred": 1864,
-    "cred": 1872,
-    "comm": 1888,
-    "tasks": 1152,
-    "seccomp": 2072
-  },
-  "cred": {
-    "copy_size": 176,
-    "usage_offset": 0,
-    "usage_value": 256,
-    "caps_offset": 48,
-    "caps_count": 3,
-    "caps_value": 2199023255551,
-    "ref_count": 4,
-    "ref0_offset": 128,
-    "ref1_offset": 136,
-    "ref2_offset": 144,
-    "ref3_offset": 152,
-    "ref0_image": -274696355040,
-    "ref1_image": -274691292320,
-    "ref2_image": -274696348864,
-    "ref3_image": -274696349992
+    "pi_blocked_on": 2152
   },
   "offset": {
     "init_task": 52175808,
