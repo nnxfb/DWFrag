@@ -80,11 +80,10 @@ Require-File "apksigner.jar" (Join-Path $BT "lib\apksigner.jar") $CONFIG_HINT
 # ---- Project paths ----
 $PROJECT   = $PSScriptRoot
 $SRC_A     = Join-Path $PROJECT "src\android"
-$SRC_BACKEND = Join-Path $PROJECT "src\core\session\backend"
-$SRC_DF      = Join-Path $SRC_BACKEND "cve_2026_43284"
-$SRC_S       = Join-Path $SRC_DF "payloads"
-$SRC_O       = Join-Path $PROJECT "src\ondevice"
-$SRC_G     = Join-Path $PROJECT "src\core"
+$SRC_DF    = Join-Path $PROJECT "src\dirtyfrag"
+$SRC_S     = Join-Path $PROJECT "src\payloads"
+$SRC_O     = Join-Path $PROJECT "src\payloads"
+$SRC_G     = Join-Path $PROJECT "src\ghostlock"
 $BUILD     = Join-Path $PROJECT "build"
 $DIST      = Join-Path $PROJECT "dist\apk"
 $DIST_SC   = Join-Path $PROJECT "dist\shellcode"
@@ -158,8 +157,7 @@ $needGhostlock = $true
 if ((Test-Path -LiteralPath $ghostlockOut) -and (Test-Path -LiteralPath $ghostlockScript)) {
   $outTime = (Get-Item -LiteralPath $ghostlockOut).LastWriteTimeUtc
   $ghostlockInputs = @((Get-Item -LiteralPath $ghostlockScript)) +
-                     @(Get-ChildItem -LiteralPath $SRC_G -Recurse -File |
-                       Where-Object { $_.FullName -notmatch '\\session\\backend\\cve_2026_43284' })
+                     @(Get-ChildItem -LiteralPath $SRC_G -Recurse -File)
   $srcTimes = @($ghostlockInputs | ForEach-Object { $_.LastWriteTimeUtc })
   $newest = ($srcTimes | Measure-Object -Maximum).Maximum
   if ($outTime -ge $newest) { $needGhostlock = $false }
@@ -181,18 +179,12 @@ Get-Item "$DIST_OD\libghostlock.so" | Select-Object Name, Length
 
 Write-Output "== [5/9] DirtyFrag backend (libdirtyfrag.so)"
 $dirtyFragSources = @(
-  "$SRC_BACKEND\cve_2026_43284_backend.c",
-  "$SRC_DF\dirtyfrag_procedure.c",
-  "$SRC_DF\dirtyfrag_runtime.c",
-  "$SRC_DF\xfrm_page_cache_writer.c",
-  "$SRC_DF\elf64_aarch64.c",
-  "$SRC_DF\hook_planner.c",
-  "$SRC_DF\init_payload_builder.c",
-  "$SRC_DF\patch_transaction.c"
+  "$SRC_DF\exp_cbc.c",
+  "$SRC_DF\elf_parser.c"
 )
 Push-Location $BUILD
 try {
-  & $CC -O2 -static -fno-stack-protector -fomit-frame-pointer -I "$SRC_BACKEND" -I "$SRC_DF" -I "$BUILD" `
+  & $CC -O2 -static -fno-stack-protector -fomit-frame-pointer -I "$SRC_DF" -I "$BUILD" `
     -o "$BUILD\libdirtyfrag.so" @dirtyFragSources "-Wl,-z,max-page-size=16384"
   if ($LASTEXITCODE -ne 0) { throw "DirtyFrag build failed" }
 } finally {

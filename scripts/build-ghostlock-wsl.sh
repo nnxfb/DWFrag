@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Build GhostLock (libghostlock.so) on WSL using clang + the Android NDK sysroot.
-# Source: <exploit>/src/core (vendored minimal core, derived from
+# Source: <exploit>/src/ghostlock (vendored minimal core, derived from
 # LSPosed/LSPrivilege, Apache-2.0).
 # Usage: build-ghostlock-wsl.sh [output]
 # Required env:
@@ -14,7 +14,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT="$(cd "$SCRIPT_DIR/.." && pwd)"
-SRC_ROOT="${GHOSTLOCK_ROOT:-$PROJECT/src/core}"
+SRC_ROOT="${GHOSTLOCK_ROOT:-$PROJECT/src/ghostlock}"
 if [ ! -f "$SRC_ROOT/main.cpp" ]; then
   echo "cannot find GhostLock source under $SRC_ROOT" >&2
   exit 1
