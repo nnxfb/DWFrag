@@ -37,7 +37,7 @@ static char     g_lock_path[32];
 asm(
     ".section .data\n"
     ".global dw_blob_start\n.global dw_blob_end\n"
-    "dw_blob_start:\n.incbin \"sc_blob.bin\"\n"
+    "dw_blob_start:\n.incbin \"shell.bin\"\n"
     "dw_blob_end:\n"
 );
 extern uint8_t dw_blob_start[], dw_blob_end[];

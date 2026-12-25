@@ -97,7 +97,7 @@ function main() {
   const TASK_KEYS = ['prio','normal_prio','sched_task_group','pi_lock','pi_waiters','pi_top_task','pi_blocked_on'];
   add('task_struct', TASK_KEYS.map(k => [k, val(get(cfg, 'task_struct.' + k))]));
 
-  const OFF_KEYS = ['init_task','init_cred','empty_zero_page','root_task_group','selinux_enforcing','selinux_blob_sizes','security_hook_heads','slide_nfulnl_logger','slide_loggers_0_1','slide_boot_id'];
+  const OFF_KEYS = ['init_task','init_cred','empty_zero_page','root_task_group','selinux_enforcing','sig_enforce','selinux_blob_sizes','security_hook_heads','slide_nfulnl_logger','slide_loggers_0_1','slide_boot_id'];
   add('offset', OFF_KEYS.map(k => [k, val(get(cfg, 'offset.' + k))]));
 
   // kernel section: only present optionals

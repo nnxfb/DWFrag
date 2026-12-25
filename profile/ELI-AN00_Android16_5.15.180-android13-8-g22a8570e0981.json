@@ -34,6 +34,7 @@
     "empty_zero_page": 52916224,
     "root_task_group": 52935104,
     "selinux_enforcing": 54191672,
+    "sig_enforce": 51083016,
     "selinux_blob_sizes": 36457792,
     "security_hook_heads": 36457824,
     "slide_nfulnl_logger": 47203264,

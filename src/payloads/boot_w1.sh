@@ -5,16 +5,16 @@
 # Runs as uid=0 in u:r:shell:s0 (after init -> shell domain transition).
 # 1) starts the 45679 bind shell listener (also for manual fallback/debug)
 # 2) resolves libghostlock.so from the installed APK
-# 3) runs libghostlock.so <_text> <SELINUX_ENFORCING_NOMINAL> selinux <profile> until Permissive
-# 4) runs libghostlock.so <_text> <SIG_ENFORCE_NOMINAL> zero <profile> to clear sig_enforce
+# 3) runs libghostlock.so <_text> selinux <profile> until Permissive
+# 4) runs libghostlock.so <_text> zero <profile> to clear sig_enforce
+# Target symbol offsets come from the profile; ghostlock resolves them
+# against _text.
 
 PATH=/system/bin:/system/xbin:/vendor/bin
 R=/data/local/tmp/rw
 LOG=$R/boot_w1.log
 BIN=
 PROF=$R/selected_profile.bin
-SELINUX_ENFORCING_NOMINAL=0xffffffc0833ae638
-SIG_ENFORCE_NOMINAL=0xffffffc0830b7708
 T="$1"
 
 exec >>"$LOG" 2>&1
@@ -99,7 +99,7 @@ else
     runlog="$R/w1_run_$attempt.log"
     echo "=== W1 attempt $attempt/$max_attempts $(date) ==="
     rm -f "$runlog"
-    timeout 120 "$BIN" "$T" "$SELINUX_ENFORCING_NOMINAL" selinux "$PROF" >"$runlog" 2>&1 &
+    timeout 120 "$BIN" "$T" selinux "$PROF" >"$runlog" 2>&1 &
     gp=$!
     wait "$gp" 2>/dev/null
     rc=$?
@@ -127,7 +127,7 @@ if [ "$(getenforce 2>/dev/null)" = "Permissive" ]; then
     zlog="$R/w1c_run_$zattempt.log"
     echo "=== W1c attempt $zattempt/$zmax $(date) ==="
     rm -f "$zlog"
-    timeout 120 "$BIN" "$T" "$SIG_ENFORCE_NOMINAL" zero "$PROF" >"$zlog" 2>&1 &
+    timeout 120 "$BIN" "$T" zero "$PROF" >"$zlog" 2>&1 &
     zp=$!
     wait "$zp" 2>/dev/null
     zrc=$?

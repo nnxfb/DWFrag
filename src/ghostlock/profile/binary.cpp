@@ -79,6 +79,7 @@ namespace lsprivilege::binary_profile {
             PLAIN("empty_zero_page", offsets.empty_zero_page),
             PLAIN("root_task_group", offsets.root_task_group),
             PLAIN("selinux_enforcing", offsets.selinux_enforcing),
+            PLAIN("sig_enforce", offsets.sig_enforce),
             PLAIN("selinux_blob_sizes", offsets.selinux_blob_sizes),
             PLAIN("security_hook_heads", offsets.security_hook_heads),
             PLAIN("slide_nfulnl_logger", offsets.slide_nfulnl_logger),

@@ -8,7 +8,8 @@
 namespace lsprivilege::config {
     struct WriteSpec final {
         bool enabled = false;
-        std::uint64_t image_addr = 0;
+        /* Profile offset (from _text) of the write target symbol. */
+        std::uint64_t target_offset = 0;
         std::uint64_t kernel_text_base = 0;
         bool leaf = true;
     };

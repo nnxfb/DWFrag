@@ -117,8 +117,6 @@ if ($needShellcode) {
   Write-Output "shell.bin up to date; skipping compile/link"
 }
 [void](Copy-IfChanged "$BUILD\shell.bin" "$DIST_SC\shell.bin")
-[void](Copy-IfChanged "$BUILD\shell.bin" "$DIST_SC\sc_blob.bin")
-[void](Copy-IfChanged "$BUILD\shell.bin" "$BUILD\sc_blob.bin")
 Get-Item "$DIST_SC\shell.bin" | Select-Object Name, Length
 
 Write-Output "== [2/9] profile json -> bin"

