@@ -241,6 +241,8 @@ $apkInputs = @(
   "$BUILD\lib\arm64-v8a\libghostlock.so",
   (Join-Path $KEYS "dw.jks")
 )
+$apkInputs += @(Get-ChildItem "$SRC_A\res" -Recurse -File -ErrorAction SilentlyContinue |
+                ForEach-Object { $_.FullName })
 $needApk = $true
 if (Test-Path -LiteralPath $apkOut) {
   $missing = @($apkInputs | Where-Object { -not (Test-Path -LiteralPath $_) })
@@ -255,7 +257,11 @@ if (-not $needApk) {
   Get-Item -LiteralPath $apkOut | Select-Object FullName, Length
 } else {
   Write-Output "== [8/9] package APK"
-  & "$BT\aapt2.exe" link -o "$BUILD\apk\base.apk" -I $AJ --manifest "$SRC_A\AndroidManifest.xml"
+  $resZip = "$BUILD\apk\res.zip"
+  if (Test-Path -LiteralPath $resZip) { Remove-Item -Force $resZip }
+  & "$BT\aapt2.exe" compile --dir "$SRC_A\res" -o $resZip
+  if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed" }
+  & "$BT\aapt2.exe" link -o "$BUILD\apk\base.apk" -I $AJ --manifest "$SRC_A\AndroidManifest.xml" $resZip
   if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed" }
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $zip = [IO.Compression.ZipFile]::Open("$BUILD\apk\base.apk", 'Update')
